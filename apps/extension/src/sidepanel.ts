@@ -175,8 +175,9 @@ startCaptureBtn.addEventListener("click", () => {
       micStream = stream;
       console.log("[Tellr] microphone ready");
     })
-    .catch((err) => {
-      console.warn("[Tellr] mic denied — using tab audio only:", err);
+    .catch((err: unknown) => {
+      const e = err as DOMException;
+      console.warn("[Tellr] mic failed — name:", e.name, "message:", e.message);
       micStream = null;
     })
     .finally(() => {
