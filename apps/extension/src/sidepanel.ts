@@ -1,14 +1,16 @@
 /**
  * Tellr side-panel UI.
  *
- * Receives tips from the background service worker, renders them, and manages
- * two additional flows:
- *  1. Settings form — save gateway URL + API token to chrome.storage.local.
- *  2. Tab audio capture — getUserMedia(streamId) → AudioContext → 16 kHz PCM
- *     → binary WebSocket to coach service (free, no Recall.ai required).
+ * Owns two WebSocket connections (both opened from the extension-page context
+ * to avoid MV3 service-worker localhost restrictions):
+ *  1. Coach audio WS  — sends 16 kHz PCM to services/coach for STT + tips.
+ *  2. Gateway tips WS — receives coaching tips from services/gateway.
+ *
+ * Also manages a settings form and the capture-start/stop button.
  */
 
 import type { ExtensionMessage, PanelMessage, Tip, AuthState } from "./types.js";
+import { parseTipMessage } from "./types.js";
 
 const TIP_LIFETIME_MS = 8_000;
 const MAX_VISIBLE_TIPS = 3;
@@ -26,13 +28,15 @@ const settingsStatus  = document.getElementById("settings-status")!;
 const startCaptureBtn = document.getElementById("start-capture") as HTMLButtonElement;
 const captureStatus   = document.getElementById("capture-status")!;
 
-// ── Capture state ─────────────────────────────────────────────────────────────
+// ── WebSocket state ───────────────────────────────────────────────────────────
 
 let captureStream: MediaStream | null = null;
+let micStream: MediaStream | null = null;
 let captureCtx: AudioContext | null = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let captureProcessor: any = null; // ScriptProcessorNode — deprecated but reliable in extension contexts
-let captureWs: WebSocket | null = null;
+let captureProcessor: any = null;
+let captureWs: WebSocket | null = null;   // coach audio WS
+let tipsWs: WebSocket | null = null;      // gateway tip WS
 let capturing = false;
 
 // ── Status indicator ──────────────────────────────────────────────────────────
@@ -48,7 +52,6 @@ function removePlaceholder(): void {
   container.querySelector(".placeholder")?.remove();
 }
 
-/** Create a tip card DOM element. */
 export function createTipElement(tip: Tip): HTMLElement {
   const card = document.createElement("div");
   card.className = "tip-card";
@@ -125,10 +128,9 @@ async function loadSettings(): Promise<void> {
     const auth = stored.auth as AuthState;
     gatewayInput.value = auth.gateway_url || "ws://localhost:8081";
     tokenInput.value = auth.token || "";
-    // Collapse the settings panel if auth is already configured.
     settingsDetails.open = !auth.token;
   } else {
-    settingsDetails.open = true; // Open by default when not configured.
+    settingsDetails.open = true;
   }
 }
 
@@ -140,14 +142,10 @@ saveBtn.addEventListener("click", async () => {
     settingsStatus.style.color = "var(--danger)";
     return;
   }
-  const stored = await chrome.storage.local.get("auth");
-  const existing = (stored.auth as AuthState | undefined) ?? {} as AuthState;
   const auth: AuthState = {
-    ...existing,
     token,
     gateway_url: gatewayUrl,
-    // Keep existing call_id if any; reset expiry to 24 h from now.
-    call_id: existing.call_id ?? "",
+    call_id: "",
     expires_at: Date.now() + 24 * 60 * 60 * 1_000,
   };
   await chrome.storage.local.set({ auth });
@@ -161,7 +159,7 @@ saveBtn.addEventListener("click", async () => {
 startCaptureBtn.addEventListener("click", () => {
   if (capturing) {
     sendToBackground({ type: "stop_capture" });
-    stopLocalCapture();
+    stopAllConnections();
   } else {
     sendToBackground({ type: "start_capture" });
     captureStatus.textContent = "Starting…";
@@ -170,8 +168,9 @@ startCaptureBtn.addEventListener("click", () => {
   }
 });
 
-function stopLocalCapture(): void {
+function stopAllConnections(): void {
   capturing = false;
+
   if (captureProcessor) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-call
     captureProcessor.disconnect();
@@ -185,10 +184,19 @@ function stopLocalCapture(): void {
     captureStream.getTracks().forEach((t) => t.stop());
     captureStream = null;
   }
+  if (micStream) {
+    micStream.getTracks().forEach((t) => t.stop());
+    micStream = null;
+  }
   if (captureWs) {
     captureWs.close();
     captureWs = null;
   }
+  if (tipsWs) {
+    tipsWs.close();
+    tipsWs = null;
+  }
+
   startCaptureBtn.textContent = "▶ Start Coaching";
   startCaptureBtn.classList.remove("btn-capture--active");
   startCaptureBtn.disabled = false;
@@ -196,10 +204,41 @@ function stopLocalCapture(): void {
   setStatus("disconnected");
 }
 
+// ── Gateway tips WebSocket ────────────────────────────────────────────────────
+// Lives in the side-panel page context (not the service worker) so Chrome's
+// MV3 service-worker localhost-WS restriction does not apply.
+
+function connectGatewayWs(gatewayWsUrl: string, callId: string): void {
+  if (tipsWs) { tipsWs.close(); tipsWs = null; }
+
+  tipsWs = new WebSocket(gatewayWsUrl);
+
+  tipsWs.addEventListener("open", () => {
+    setStatus("connected");
+    console.log("[Tellr] gateway tips WS connected, call", callId);
+  });
+
+  tipsWs.addEventListener("close", (ev) => {
+    console.log("[Tellr] gateway tips WS closed", ev.code, ev.reason);
+    if (capturing) setStatus("disconnected");
+  });
+
+  tipsWs.addEventListener("error", (ev) => {
+    console.error("[Tellr] gateway tips WS error", ev);
+    setStatus("error");
+  });
+
+  tipsWs.addEventListener("message", (event: MessageEvent<string>) => {
+    const tip = parseTipMessage(event.data);
+    if (tip) showTip(tip);
+  });
+}
+
+// ── Coach audio WebSocket ─────────────────────────────────────────────────────
+
 async function startAudioCapture(streamId: string, callId: string, coachWsUrl: string): Promise<void> {
   startCaptureBtn.disabled = false;
 
-  // Open MediaStream for the tab.
   try {
     captureStream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -218,7 +257,6 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
     return;
   }
 
-  // Open binary WebSocket to coach audio endpoint.
   captureWs = new WebSocket(`${coachWsUrl}?call_id=${encodeURIComponent(callId)}`);
   captureWs.binaryType = "arraybuffer";
 
@@ -227,23 +265,39 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
     captureStatus.textContent = `Capturing — call ${callId.slice(0, 8)}…`;
     startCaptureBtn.textContent = "■ Stop Coaching";
     startCaptureBtn.classList.add("btn-capture--active");
+    console.log("[Tellr] coach audio WS connected, call", callId);
   });
 
   captureWs.addEventListener("close", () => {
     if (capturing) captureStatus.textContent = "Coach disconnected.";
   });
 
-  captureWs.addEventListener("error", () => {
+  captureWs.addEventListener("error", (ev) => {
     captureStatus.textContent = "Coach WebSocket error.";
+    console.error("[Tellr] coach audio WS error", ev);
   });
 
-  // Build an AudioContext at the stream's native sample rate then downsample.
+  // Also capture microphone so the rep's own voice is included.
+  // In a real call the customer's voice arrives via tab audio; the rep's voice
+  // arrives via the mic.  Mixing both gives the coach the full conversation.
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    console.log("[Tellr] microphone captured");
+  } catch (err) {
+    console.warn("[Tellr] mic not available, using tab audio only:", err);
+  }
+
   const nativeSampleRate = captureStream.getAudioTracks()[0]?.getSettings().sampleRate ?? 44_100;
   captureCtx = new AudioContext({ sampleRate: nativeSampleRate });
-  const source = captureCtx.createMediaStreamSource(captureStream);
 
-  // ScriptProcessorNode is deprecated but remains the most reliable option
-  // in Chrome extension side panels (AudioWorklet requires a separate .js file).
+  // Mix tab + mic through a gain node to prevent clipping.
+  const mixNode = captureCtx.createGain();
+  mixNode.gain.value = 0.8;
+  captureCtx.createMediaStreamSource(captureStream).connect(mixNode);
+  if (micStream) {
+    captureCtx.createMediaStreamSource(micStream).connect(mixNode);
+  }
+
   const bufferSize = 4096;
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   captureProcessor = captureCtx.createScriptProcessor(bufferSize, 1, 1);
@@ -263,8 +317,7 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
     captureWs.send(out.buffer);
   };
 
-  source.connect(captureProcessor);
-  // Connect processor to destination to keep the graph alive (Chrome requirement).
+  mixNode.connect(captureProcessor);
   captureProcessor.connect(captureCtx.destination);
 }
 
@@ -272,9 +325,6 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
 
 chrome.runtime.onMessage.addListener((msg: ExtensionMessage) => {
   switch (msg.type) {
-    case "connected":
-      setStatus("connected");
-      break;
     case "disconnected":
       setStatus("disconnected");
       break;
@@ -282,9 +332,12 @@ chrome.runtime.onMessage.addListener((msg: ExtensionMessage) => {
       setStatus("error");
       break;
     case "tip":
+      // Legacy path — tips now arrive directly via tipsWs, but handle just in case.
       showTip(msg.payload);
       break;
     case "capture_ready":
+      // Start both connections from the side-panel page context.
+      connectGatewayWs(msg.gatewayWsUrl, msg.callId);
       startAudioCapture(msg.streamId, msg.callId, msg.coachWsUrl).catch((err) => {
         captureStatus.textContent = String(err);
         startCaptureBtn.textContent = "▶ Start Coaching";
@@ -302,5 +355,4 @@ chrome.runtime.onMessage.addListener((msg: ExtensionMessage) => {
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 loadSettings().catch(console.error);
-// Tell background we're ready so it resumes any active WS connection.
 sendToBackground({ type: "ready" });
