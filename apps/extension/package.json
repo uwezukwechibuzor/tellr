@@ -1,21 +1,21 @@
 {
   "name": "tellr-extension",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build",
-    "lint": "eslint src --ext .ts,.tsx",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@tellr/contracts": "workspace:*"
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run --reporter=verbose"
   },
   "devDependencies": {
+    "@types/chrome": "^0.0.270",
+    "@vitest/coverage-v8": "^2.1.0",
+    "eslint": "^9.0.0",
+    "jsdom": "^25.0.1",
     "typescript": "^5.7.0",
     "vite": "^6.0.0",
-    "@types/chrome": "^0.0.270",
-    "eslint": "^9.0.0",
     "vitest": "^2.1.0"
   }
 }

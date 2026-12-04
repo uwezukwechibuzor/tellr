@@ -129,9 +129,40 @@ See `docs/gates/M4.md` for the full report.
 
 ---
 
-## Milestone 5 — Rep experience: Chrome extension (READY TO START)
+## Milestone 5 — Rep experience: Chrome extension ✅ COMPLETE
 
-Gate M4 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (151/151 tests cumulative M0–M5, 0 failed)
+See `docs/gates/M5.md` for the full report.
+
+### Tasks
+- [x] `services/gateway` — Go WebSocket fan-out service
+  - `internal/auth/jwt.go` — Verifier (mirrors services/api; same HMAC-SHA256 claims)
+  - `internal/config/config.go` — env-based config (GATEWAY_PORT, GATEWAY_JWT_SECRET, GATEWAY_REDIS_URL)
+  - `internal/ws/stream.go` + `redis_stream.go` — `TipStream` interface + Redis XREAD implementation
+  - `internal/ws/handler.go` — WebSocket upgrade, JWT auth, scope check, tip fan-out
+  - `main.go` — HTTP server with `/health` + `/ws`, graceful shutdown
+- [x] `apps/extension` — Chrome MV3 extension (TypeScript + Vite)
+  - `manifest.json` — MV3: sidePanel, storage, identity, tabs; no `<all_urls>`
+  - `src/types.ts` — Tip, ExtensionMessage, PanelMessage, AuthState; `makeWsUrl`, `parseTipMessage`, `tipWordCount`
+  - `src/background.ts` — Service worker: opens side panel, manages WS with exponential-backoff reconnect, fans tips to side panel
+  - `src/sidepanel.html/ts/css` — Tip overlay UI: auto-dismiss after 8s, thumbs feedback, max 3 visible tips
+  - Extension vitest unit tests: 24 tests (makeWsUrl, parseTipMessage, tipWordCount, createTipElement)
+- [x] `pnpm-workspace.yaml` + root `package.json` — workspace setup for TS packages
+- [x] M5 gate tests: 33 new tests (gateway Go unit, extension manifest validation, extension vitest)
+- [x] `make gate M=5` passing — **151/151 green (cumulative)**
+
+### Notes
+- Gateway `TipStream` interface enables hermetic unit tests (no Redis/Docker required).
+- Background service worker uses exponential backoff (1s→30s) for WS reconnect.
+- Side panel polls `chrome.runtime.onMessage` — no persistent connection from service worker needed.
+- `encodeURIComponent` encodes spaces as `%20` not `+` (fixed in extension tests).
+- Gateway `/ws` accepts scope `call:<id>` or `api` (admin super-scope).
+
+---
+
+## Milestone 6 — Post-call intelligence (READY TO START)
+
+Gate M5 passed 2026-12-04. Work may begin.
 
 ---
 
