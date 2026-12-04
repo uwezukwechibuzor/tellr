@@ -12,6 +12,32 @@
     <span id="status" class="status status--disconnected">●</span>
   </header>
 
+  <!-- Setup form (expand to configure gateway URL + token) -->
+  <section class="settings-panel">
+    <details id="settings-details">
+      <summary class="settings-summary">Setup ▸</summary>
+      <div class="settings-body">
+        <label class="settings-label">
+          Gateway URL
+          <input id="gateway-input" class="settings-input" type="text" placeholder="ws://localhost:8081" />
+        </label>
+        <label class="settings-label">
+          API Token
+          <input id="token-input" class="settings-input" type="password" placeholder="eyJ…" />
+        </label>
+        <button id="save-settings" class="btn-primary">Save</button>
+        <p id="settings-status" class="settings-status"></p>
+      </div>
+    </details>
+  </section>
+
+  <!-- Capture controls -->
+  <div class="capture-bar">
+    <button id="start-capture" class="btn-capture">▶ Start Coaching</button>
+    <span id="capture-status" class="capture-status"></span>
+  </div>
+
+  <!-- Live tip feed -->
   <main id="tip-container" class="tip-container" aria-live="polite" aria-label="Coaching tips">
     <p class="placeholder">Waiting for the call to start…</p>
   </main>

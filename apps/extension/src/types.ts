@@ -17,12 +17,16 @@ export type ExtensionMessage =
   | { type: "tip"; payload: Tip }
   | { type: "connected"; call_id: string }
   | { type: "disconnected" }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "capture_ready"; streamId: string; callId: string; coachWsUrl: string }
+  | { type: "capture_error"; message: string };
 
 /** Messages sent from side panel to background service worker. */
 export type PanelMessage =
   | { type: "feedback"; tip_id: string; call_id: string; rating: "thumbs_up" | "thumbs_down" }
-  | { type: "ready" };
+  | { type: "ready" }
+  | { type: "start_capture" }
+  | { type: "stop_capture" };
 
 /** Stored auth state (call-scoped). */
 export interface AuthState {
@@ -30,6 +34,8 @@ export interface AuthState {
   call_id: string;
   gateway_url: string;
   expires_at: number; // Unix ms
+  api_url?: string;   // e.g. http://localhost:8080  (derived from gateway_url if unset)
+  coach_url?: string; // e.g. ws://localhost:8000    (derived from gateway_url if unset)
 }
 
 /** Build the WebSocket URL for a call. */
@@ -59,4 +65,19 @@ export function parseTipMessage(raw: string): Tip | null {
 /** Count words in a tip string. */
 export function tipWordCount(tip: string): number {
   return tip.trim().split(/\s+/).filter(Boolean).length;
+}
+
+/** Derive HTTP API base URL from the stored gateway WebSocket URL. */
+export function deriveApiUrl(auth: AuthState): string {
+  if (auth.api_url) return auth.api_url;
+  return auth.gateway_url
+    .replace(/^wss:\/\//, "https://")
+    .replace(/^ws:\/\//, "http://")
+    .replace(/:8081\b/, ":8080");
+}
+
+/** Derive coach WebSocket base URL from the stored gateway WebSocket URL. */
+export function deriveCoachWsUrl(auth: AuthState): string {
+  if (auth.coach_url) return auth.coach_url;
+  return auth.gateway_url.replace(/:8081\b/, ":8000");
 }

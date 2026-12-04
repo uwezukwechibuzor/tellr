@@ -21,11 +21,14 @@ Everything you need to go from zero to live coaching tips in your Chrome extensi
 
 You need three accounts:
 
-| Service | Purpose | Get key at |
-|---|---|---|
-| **Recall.ai** | Bot that joins your meeting | app.recall.ai → API Keys |
-| **Deepgram** | Live speech-to-text | console.deepgram.com |
-| **Anthropic** | Generates coaching tips | console.anthropic.com |
+| Service | Purpose | Free tier? | Get key at |
+|---|---|---|---|
+| **Deepgram** | Live speech-to-text | Yes (11,500 hrs free) | console.deepgram.com |
+| **Anthropic** | Generates coaching tips | Pay-as-you-go | console.anthropic.com |
+| **Recall.ai** | Bot that joins meetings (optional) | Paid | app.recall.ai |
+
+> **No Recall.ai?** Use the Chrome extension's built-in tab capture instead (Step 9B).
+> This is completely free and works with Google Meet, Zoom, and Teams in the browser.
 
 ---
 
@@ -155,7 +158,25 @@ since Chrome and the services are on the same machine.
 
 ## Step 9 — Start a call
 
-### Option A — Web dashboard (recommended)
+### Option A — Chrome extension tab capture (free, no Recall.ai)
+
+This captures audio directly from the browser tab — no bot, no ngrok needed.
+
+1. Open your meeting in Chrome (Google Meet, Zoom web, Teams web)
+2. Click the Tellr extension icon → side panel opens
+3. Expand **Setup ▸** and fill in:
+   - **Gateway URL**: `ws://localhost:8081`
+   - **API Token**: your token from Step 6
+   - Click **Save**
+4. Click **▶ Start Coaching**
+
+The extension captures the tab's audio and streams it to the coach service.
+Tips appear in the side panel within ~2 seconds of the customer speaking.
+
+> **Important:** You must be on the meeting tab when you click **Start Coaching** —
+> the extension captures the currently active tab.
+
+### Option B — Web dashboard + Recall.ai bot
 
 1. Go to **http://localhost:3100**
 2. Click **+ Start Call**
@@ -165,7 +186,9 @@ since Chrome and the services are on the same machine.
 The bot joins in ~15 seconds. Watch the status change:
 `pending` → `bot_dispatched` → `live` / `recording`
 
-### Option B — curl
+Requires `RECALL_API_KEY` and `COACH_PUBLIC_WS_URL` (ngrok) to be set.
+
+### Option C — curl
 
 ```bash
 TOKEN=eyJ...  # from Step 6
@@ -181,10 +204,17 @@ curl -s -X POST http://localhost:8080/api/v1/calls \
 
 ## Step 10 — Talk and see tips
 
+**Tab capture flow (Option A):**
+1. You're already on the meeting tab with coaching running
+2. As the **customer** speaks about pricing, objections, or competitors,
+   tips appear in the side panel within ~2 seconds
+3. Thumbs up/down on each tip sends feedback
+4. Click **■ Stop Coaching** to end the session
+
+**Recall.ai flow (Option B):**
 1. Join your Zoom / Meet / Teams call in the same browser window
 2. The Recall.ai bot appears (named "Tellr Coach") — it's silent
-3. As the **customer** (speaker 1) mentions pricing, objections, or competitors,
-   tips appear in the Chrome extension side panel within ~2 seconds
+3. Tips appear in the side panel within ~2 seconds of the customer finishing
 4. Thumbs up/down on each tip sends feedback
 
 ---
@@ -253,21 +283,26 @@ are running, the tip will also fan-out to any connected extension.
 ## Architecture recap
 
 ```
-Your meeting (Zoom / Meet / Teams)
-       │
-   Recall.ai bot  ──WebSocket──▶  coach:8000/ws/audio/{call_id}
-                                        │ PCM audio
-                                   Deepgram STT
-                                        │ transcript
-                                   TriggerEngine
-                                        │ trigger fired
-                                   AnthropicLLM
-                                        │ tip JSON
-                                   RedisPublisher
-                                        │ XADD stream
-                               gateway:8081/ws
-                                        │ WebSocket
-                              Chrome extension (side panel)
-                                        │
-                                  You see the tip ✓
+Option A — Tab capture (free)         Option B — Recall.ai bot (paid)
+─────────────────────────────         ───────────────────────────────
+Chrome tab (Meet/Zoom/Teams)          Your meeting URL
+       │ getUserMedia                         │
+Extension side panel                  Recall.ai bot
+  → 16 kHz PCM binary WS ──────┐             │ WebSocket (JSON + base64 PCM)
+                                ▼             ▼
+                        coach:8000/ws/audio/{call_id}
+                                   │ PCM audio frames
+                              Deepgram STT
+                                   │ transcript
+                              TriggerEngine
+                                   │ trigger fired
+                              AnthropicLLM
+                                   │ tip JSON
+                              RedisPublisher
+                                   │ XADD stream
+                          gateway:8081/ws
+                                   │ WebSocket (tips)
+                         Chrome extension (side panel)
+                                   │
+                             You see the tip ✓
 ```

@@ -3,15 +3,13 @@
  *
  * Responsibilities:
  * - Open the side panel when the action button is clicked.
- * - Manage the WebSocket connection to services/gateway.
- * - Forward tips to the side panel via chrome.runtime.sendMessage.
+ * - Manage the WebSocket connection to services/gateway (tip fan-out).
+ * - Handle tab audio capture: get a stream ID and create a call, then tell
+ *   the side panel to open the coach audio WebSocket.
  * - Reconnect with exponential backoff on disconnect.
- *
- * The side panel sends a "ready" message when it loads; the background
- * responds by connecting (or re-sending the last tip if already connected).
  */
 
-import { makeWsUrl, parseTipMessage, type ExtensionMessage, type AuthState } from "./types.js";
+import { makeWsUrl, parseTipMessage, deriveApiUrl, deriveCoachWsUrl, type ExtensionMessage, type AuthState } from "./types.js";
 
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
@@ -29,15 +27,24 @@ chrome.action.onClicked.addListener((tab) => {
   chrome.sidePanel.open({ tabId: tab.id }).catch(console.error);
 });
 
-// When the side panel tells us it's ready, start the connection.
+// Message router.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "ready") {
     loadAuthAndConnect();
     sendResponse({ ok: true });
   }
   if (msg?.type === "feedback") {
-    // Fire-and-forget: POST feedback to services/api
     submitFeedback(msg.tip_id, msg.call_id, msg.rating).catch(console.error);
+    sendResponse({ ok: true });
+  }
+  if (msg?.type === "start_capture") {
+    handleStartCapture().catch((err: unknown) => {
+      broadcast({ type: "capture_error", message: String(err) });
+    });
+    sendResponse({ ok: true });
+  }
+  if (msg?.type === "stop_capture") {
+    handleStopCapture().catch(console.error);
     sendResponse({ ok: true });
   }
   return true; // keep message channel open for async response
@@ -52,6 +59,11 @@ async function loadAuthAndConnect(): Promise<void> {
   currentAuth = stored.auth as AuthState;
   if (Date.now() > currentAuth.expires_at) {
     broadcast({ type: "error", message: "Session expired — please sign in again." });
+    return;
+  }
+  // Don't auto-connect if no call_id — user must start a call first.
+  if (!currentAuth.call_id) {
+    broadcast({ type: "disconnected" });
     return;
   }
   connect(currentAuth);
@@ -87,10 +99,21 @@ function connect(auth: AuthState): void {
   });
 }
 
+function disconnect(): void {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (ws) {
+    ws.close();
+    ws = null;
+  }
+}
+
 function scheduleReconnect(auth: AuthState): void {
   if (reconnectTimer) clearTimeout(reconnectTimer);
   reconnectTimer = setTimeout(() => {
-    if (currentAuth && Date.now() <= currentAuth.expires_at) {
+    if (currentAuth && Date.now() <= currentAuth.expires_at && currentAuth.call_id) {
       connect(auth);
     }
   }, reconnectDelay);
@@ -103,12 +126,85 @@ function broadcast(msg: ExtensionMessage): void {
   });
 }
 
+// ── Tab audio capture ────────────────────────────────────────────────────────
+
+async function handleStartCapture(): Promise<void> {
+  const stored = await chrome.storage.local.get("auth");
+  if (!stored.auth) {
+    broadcast({ type: "capture_error", message: "No auth saved. Fill in the Setup form first." });
+    return;
+  }
+  currentAuth = stored.auth as AuthState;
+
+  // Get the active tab (the meeting tab the user is on).
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab.id) {
+    broadcast({ type: "capture_error", message: "No active tab found." });
+    return;
+  }
+
+  // Get a tab-capture stream ID; the side panel will call getUserMedia with it.
+  const streamId = await new Promise<string>((resolve, reject) => {
+    chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id! }, (id) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message ?? "tabCapture error"));
+      } else {
+        resolve(id);
+      }
+    });
+  });
+
+  // Create a call in the API if we don't already have one.
+  let callId = currentAuth.call_id;
+  if (!callId) {
+    const apiBase = deriveApiUrl(currentAuth);
+    const resp = await fetch(`${apiBase}/api/v1/calls`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${currentAuth.token}`,
+      },
+      body: JSON.stringify({ meeting_url: tab.url ?? "tab://capture" }),
+    });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => resp.status.toString());
+      broadcast({ type: "capture_error", message: `Failed to create call: ${text}` });
+      return;
+    }
+    const data = (await resp.json()) as { id: string };
+    callId = data.id;
+    currentAuth.call_id = callId;
+    await chrome.storage.local.set({ auth: currentAuth });
+  }
+
+  // Connect to the gateway WebSocket so the side panel receives tips.
+  connect(currentAuth);
+
+  // Build coach audio WebSocket URL and tell the side panel to start capture.
+  const coachBase = deriveCoachWsUrl(currentAuth);
+  const coachWsUrl = `${coachBase}/ws/audio/${callId}`;
+  broadcast({ type: "capture_ready", streamId, callId, coachWsUrl });
+}
+
+async function handleStopCapture(): Promise<void> {
+  if (currentAuth?.call_id) {
+    const apiBase = deriveApiUrl(currentAuth);
+    await fetch(`${apiBase}/api/v1/calls/${currentAuth.call_id}/stop`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${currentAuth.token}` },
+    }).catch(console.error);
+    currentAuth.call_id = "";
+    await chrome.storage.local.set({ auth: currentAuth });
+  }
+  disconnect();
+  broadcast({ type: "disconnected" });
+}
+
 async function submitFeedback(tipId: string, _callId: string, rating: "thumbs_up" | "thumbs_down"): Promise<void> {
   const stored = await chrome.storage.local.get("auth");
   if (!stored.auth) return;
   const auth = stored.auth as AuthState;
-  // Replace gateway URL with api URL — simple convention: gateway:8081 → api:8080
-  const apiBase = auth.gateway_url.replace(/:8081/, ":8080");
+  const apiBase = deriveApiUrl(auth);
   await fetch(`${apiBase}/tips/${tipId}/feedback`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.token}` },

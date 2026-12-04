@@ -130,3 +130,97 @@ body {
 .btn-feedback:hover { color: var(--text); border-color: var(--text-muted); }
 .btn-feedback[data-rating="thumbs_up"]:focus   { color: var(--success); border-color: var(--success); }
 .btn-feedback[data-rating="thumbs_down"]:focus { color: var(--danger);  border-color: var(--danger);  }
+
+/* ── Settings panel ─────────────────────────────────────────── */
+
+.settings-panel {
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-summary {
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.settings-summary::-webkit-details-marker { display: none; }
+.settings-summary:hover { color: var(--text); }
+
+details[open] .settings-summary { color: var(--accent); }
+
+.settings-body {
+  padding: 10px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.settings-input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 12px;
+  padding: 5px 8px;
+  outline: none;
+}
+.settings-input:focus { border-color: var(--accent); }
+
+.settings-status {
+  font-size: 11px;
+  color: var(--success);
+  min-height: 14px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border: none;
+  border-radius: 4px;
+  color: var(--bg);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  align-self: flex-start;
+}
+.btn-primary:hover { opacity: 0.85; }
+
+/* ── Capture bar ────────────────────────────────────────────── */
+
+.capture-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.btn-capture {
+  background: var(--success);
+  border: none;
+  border-radius: 4px;
+  color: var(--bg);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  transition: background 0.15s;
+}
+.btn-capture:hover { opacity: 0.85; }
+.btn-capture.btn-capture--active { background: var(--danger); }
+
+.capture-status {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex: 1;
+}

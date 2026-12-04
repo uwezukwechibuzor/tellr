@@ -12,8 +12,9 @@ function copyStaticPlugin() {
       if (!existsSync(distDir)) mkdirSync(distDir, { recursive: true });
       // manifest.json
       copyFileSync(resolve(__dirname, "manifest.json"), join(distDir, "manifest.json"));
-      // sidepanel HTML
+      // sidepanel HTML + CSS
       copyFileSync(resolve(__dirname, "src/sidepanel.html"), join(distDir, "sidepanel.html"));
+      copyFileSync(resolve(__dirname, "src/sidepanel.css"), join(distDir, "sidepanel.css"));
       // icons directory
       const iconsDir = resolve(__dirname, "icons");
       if (existsSync(iconsDir)) {

@@ -119,12 +119,24 @@ async def audio_ws(websocket: WebSocket, call_id: str) -> None:
         call.audio, call.task = await _start_pipeline(call)
 
     try:
-        async for raw in websocket.iter_text():
-            frame = json.loads(raw)
-            if frame.get("event") == "audio_mixed_raw.data":
-                buf_b64 = frame["data"]["data"]["buffer"]
-                pcm = base64.b64decode(buf_b64)
-                await call.audio.push_frame(pcm)
+        while True:
+            msg = await websocket.receive()
+            # Binary frame from Chrome extension: raw 16 kHz S16LE PCM.
+            raw_bytes: bytes | None = msg.get("bytes")
+            if raw_bytes:
+                await call.audio.push_frame(raw_bytes)
+                continue
+            # Text/JSON frame from Recall.ai.
+            text: str | None = msg.get("text")
+            if text:
+                try:
+                    frame = json.loads(text)
+                    if frame.get("event") == "audio_mixed_raw.data":
+                        buf_b64 = frame["data"]["data"]["buffer"]
+                        pcm = base64.b64decode(buf_b64)
+                        await call.audio.push_frame(pcm)
+                except Exception:
+                    log.warning("ws: invalid text frame", extra={"call_id": call_id})
     except WebSocketDisconnect:
         log.info("ws disconnected", extra={"call_id": call_id})
     finally:
@@ -134,7 +146,6 @@ async def audio_ws(websocket: WebSocket, call_id: str) -> None:
 async def _start_pipeline(call: ActiveCall) -> tuple[Any, asyncio.Task]:
     """Build and start the coaching pipeline for a call, returning (audio_source, task)."""
     from coach.audio import QueueAudioSource
-    from coach.circuit_breaker import CircuitBreaker
     from coach.clock import RealClock
     from coach.coach import Coach
     from coach.llm import AnthropicLLM, ScriptedLLM, TipResponse
@@ -241,5 +252,5 @@ async def _cleanup_call(call_id: str) -> None:
         # Give pipeline 5 s to drain remaining audio, then cancel
         try:
             await asyncio.wait_for(call.task, timeout=5.0)
-        except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+        except (TimeoutError, asyncio.CancelledError, Exception):
             call.task.cancel()
