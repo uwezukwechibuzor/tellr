@@ -226,7 +226,7 @@ jobs:
           timeout 60  bash -c 'until curl -sf http://localhost:9090/-/healthy; do sleep 2; done'
           timeout 60  bash -c 'until curl -sf http://localhost:3000/api/health; do sleep 2; done'
           timeout 60  bash -c 'until curl -sf http://localhost:13133; do sleep 2; done'
-      - name: Run gate M0
+      - name: Run gate M7
         env:
           POSTGRES_DSN: postgresql://tellr:tellr@localhost:5432/tellr
           REDIS_URL: redis://localhost:6379
@@ -243,10 +243,10 @@ jobs:
           OTEL_HEALTH_URL: http://localhost:13133
           # Langfuse skipped in CI (requires Postgres DB migration, slow)
           LANGFUSE_URL: http://localhost:3001
-        run: uv run python scripts/run_gates.py --milestone 0
+        run: uv run python scripts/run_gates.py --milestone 7
       - name: Upload gate report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gate-m0-report
+          name: gate-m7-report
           path: docs/gates/

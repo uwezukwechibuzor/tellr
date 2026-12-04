@@ -204,10 +204,25 @@ See `docs/gates/M7.md` for the full report.
 
 ---
 
-## Milestone 8 — Pilot readiness (READY TO START)
+## Milestone 8 — Pilot readiness ✅ COMPLETE
 
-Gate M7 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (294/294 tests cumulative M0–M8, 0 failed)
+See `docs/gates/M8.md` for the full report.
 
----
+### Tasks
+- [x] `evals/chaos.py` — chaos replay runner with FlakyLLM + CircuitBreaker; supports `--output-dir` for Makefile; exits non-zero if any call crashes
+- [x] `docs/adr/0002-circuit-breaker.md` — ADR: CircuitBreaker state machine, thresholds, failure semantics
+- [x] `docs/adr/0003-pii-ordering.md` — ADR: card-before-phone redaction ordering + digit-boundary guards
+- [x] `docs/RUNBOOK.md` — updated with Alerts/Incident Response (latency, error rate, circuit breaker, tenant isolation), Graceful Shutdown, Circuit Breaker Thresholds, Eval and Quality Gates
+- [x] `.github/workflows/ci.yml` — updated gate runner from `--milestone 0` → `--milestone 7` (cumulative M0–M7 on every PR)
+- [x] M8 gate tests: 52 new tests (E2E smoke, chaos pipeline, eval harness, CI completeness, docs completeness)
+- [x] `make gate M=8` passing — **294/294 green (cumulative)**
 
-## Milestone 8 — Pilot readiness (NOT STARTED)
+### Notes
+- `evals/chaos.py` uses `fail_every_n` to inject LLM failures; `CircuitBreaker(failure_threshold=2, reset_timeout_s=0.0)` trips quickly for test purposes.
+- CI gate bumped to `--milestone 7` so regressions in M1–M7 are caught on every PR.
+- M0 gate report on disk is stale (early run); PROGRESS.md is the canonical gate record.
+- Gate test `test_gate_dirs_exist_for_all_milestones` will catch future missing milestone directories.
+
+### Needs from Owner
+_None for M8._
