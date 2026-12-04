@@ -190,6 +190,108 @@ services:
       retries: 20
     logging: *default-logging
 
+  # ── Application services ───────────────────────────────────────────────────
+
+  api:
+    build:
+      context: services/api
+      dockerfile: Dockerfile
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      ENV: dev
+      API_PORT: "8080"
+      POSTGRES_DSN: postgresql://tellr:tellr@postgres:5432/tellr
+      API_JWT_SECRET: ${API_JWT_SECRET:-dev-secret-change-in-prod-32chars}
+      RECALL_API_KEY: ${RECALL_API_KEY:-}
+      RECALL_REGION: ${RECALL_REGION:-us-east-1}
+      RECALL_BOT_NAME: ${RECALL_BOT_NAME:-Tellr Coach}
+      COACH_INTERNAL_URL: http://coach:8000
+      COACH_PUBLIC_WS_URL: ${COACH_PUBLIC_WS_URL:-}
+      NATS_URL: nats://nats:4222
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  gateway:
+    build:
+      context: services/gateway
+      dockerfile: Dockerfile
+    ports:
+      - "${GATEWAY_PORT:-8081}:8081"
+    environment:
+      GATEWAY_PORT: "8081"
+      GATEWAY_JWT_SECRET: ${API_JWT_SECRET:-dev-secret-change-in-prod-32chars}
+      GATEWAY_REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  coach:
+    build:
+      context: .
+      dockerfile: services/coach/Dockerfile
+    ports:
+      - "${COACH_PORT:-8000}:8000"
+    environment:
+      ENV: dev
+      COACH_PORT: "8000"
+      REDIS_URL: redis://redis:6379
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      COACH_MODEL: ${COACH_MODEL:-claude-sonnet-4-6}
+      COACH_FALLBACK_MODEL: ${COACH_FALLBACK_MODEL:-claude-haiku-4-5-20251001}
+      DEFAULT_TENANT_ID: ${DEFAULT_TENANT_ID:-default}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  workers:
+    build:
+      context: .
+      dockerfile: services/workers/Dockerfile
+    environment:
+      NATS_URL: nats://nats:4222
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      COACH_MODEL: ${COACH_MODEL:-claude-sonnet-4-6}
+      COACH_FALLBACK_MODEL: ${COACH_FALLBACK_MODEL:-claude-haiku-4-5-20251001}
+    depends_on:
+      nats:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "3100:3100"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8081}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:

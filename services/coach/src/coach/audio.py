@@ -58,6 +58,36 @@ class FileAudioSource:
         self._closed = True
 
 
+class QueueAudioSource:
+    """AudioSource backed by an asyncio.Queue, fed by an external producer.
+
+    Used in the Recall.ai v1 integration: Recall.ai connects to OUR WebSocket
+    server and pushes PCM frames.  The WS handler calls `push_frame()`; the
+    pipeline drains via `stream()`.
+
+    Sending `None` (or calling `close()`) signals end-of-stream.
+    """
+
+    def __init__(self) -> None:
+        self._queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+        self._closed = False
+
+    async def push_frame(self, data: bytes) -> None:
+        if not self._closed:
+            await self._queue.put(data)
+
+    async def stream(self) -> AsyncGenerator[bytes, None]:
+        while True:
+            frame = await self._queue.get()
+            if frame is None:
+                break
+            yield frame
+
+    async def close(self) -> None:
+        self._closed = True
+        await self._queue.put(None)
+
+
 class RecallAudioSource:
     """Streams real-time audio from a Recall.ai bot via WebSocket.
 

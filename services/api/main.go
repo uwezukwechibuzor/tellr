@@ -66,10 +66,18 @@ func main() {
 		r.Post("/auth/token", handler.IssueToken(authSvc))
 	}
 
+	// Recall.ai webhooks — no auth, signature verified inside handler.
+	r.Post("/webhooks/recall", handler.RecallWebhook(cfg, pool))
+
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.Authenticate(authSvc))
 		r.Get("/api/v1/me", handler.GetMe)
 		r.Get("/api/v1/admin/tables", handler.ListTenantTables(pool))
+
+		// Calls
+		r.Post("/api/v1/calls", handler.CreateCall(cfg, pool))
+		r.Get("/api/v1/calls", handler.ListCalls(pool))
+		r.Post("/api/v1/calls/{callID}/stop", handler.StopCall(cfg, pool))
 	})
 
 	srv := &http.Server{
