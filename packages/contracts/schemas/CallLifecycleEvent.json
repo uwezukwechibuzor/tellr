@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "CallLifecycleEvent",
+  "title": "CallLifecycleEvent",
+  "description": "State-change event emitted as a call progresses through its lifecycle.",
+  "type": "object",
+  "required": ["id", "call_id", "tenant_id", "event_type", "source", "occurred_at"],
+  "additionalProperties": false,
+  "properties": {
+    "id":          { "type": "string", "format": "uuid" },
+    "call_id":     { "type": "string", "format": "uuid" },
+    "tenant_id":   { "type": "string", "format": "uuid" },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "call_created", "bot_requested", "bot_joining", "bot_in_call",
+        "recording_started", "recording_stopped", "bot_left",
+        "call_ended", "processing_complete", "processing_failed"
+      ]
+    },
+    "source":      { "type": "string", "enum": ["recall", "livekit", "manual", "system"] },
+    "metadata":    { "type": "object" },
+    "occurred_at": { "type": "string", "format": "date-time" }
+  }
+}

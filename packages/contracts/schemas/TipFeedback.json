@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "TipFeedback",
+  "title": "TipFeedback",
+  "description": "Thumbs-up or thumbs-down feedback a rep submits on a tip.",
+  "type": "object",
+  "required": ["id", "tip_id", "call_id", "tenant_id", "user_id", "rating", "created_at"],
+  "additionalProperties": false,
+  "properties": {
+    "id":         { "type": "string", "format": "uuid" },
+    "tip_id":     { "type": "string", "format": "uuid" },
+    "call_id":    { "type": "string", "format": "uuid" },
+    "tenant_id":  { "type": "string", "format": "uuid" },
+    "user_id":    { "type": "string", "format": "uuid" },
+    "rating":     { "type": "string", "enum": ["thumbs_up", "thumbs_down"] },
+    "comment":    { "type": ["string", "null"] },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

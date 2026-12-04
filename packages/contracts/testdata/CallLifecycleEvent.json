@@ -1,0 +1,9 @@
+{
+  "id": "99999999-9999-9999-9999-999999999999",
+  "call_id": "22222222-2222-2222-2222-222222222222",
+  "tenant_id": "33333333-3333-3333-3333-333333333333",
+  "event_type": "bot_in_call",
+  "source": "recall",
+  "metadata": {"bot_id": "b001", "room_url": "https://meet.google.com/abc-def-ghi"},
+  "occurred_at": "2026-01-15T10:29:55Z"
+}

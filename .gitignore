@@ -1,0 +1,77 @@
+# Secrets — never commit
+.env
+*.env.local
+*.env.production
+*.env.staging
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.uv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyright/
+htmlcov/
+.coverage
+coverage.xml
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+vendor/
+
+# Node / TS
+node_modules/
+.next/
+.turbo/
+out/
+dist/
+build/
+*.tsbuildinfo
+.vercel/
+
+# Chrome extension build
+apps/extension/dist/
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.backup
+infra/terraform/.terraform.lock.hcl
+*.tfvars
+!*.tfvars.example
+
+# Docker
+.docker/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Test artifacts (JUnit XML from gate runner — committed as .md, not XML)
+docs/gates/*.xml
+
+# Eval reports (auto-generated, not committed)
+evals/reports/
+
+# Real audio / transcripts — never in repo
+evals/datasets/calls/*/audio.*
+evals/datasets/calls/*/raw_transcript.*
+
+# Logs
+*.log

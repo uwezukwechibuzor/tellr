@@ -1,0 +1,10 @@
+{
+  "name": "@tellr/contracts",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "validate": "node --loader ts-node/esm validate.mts"
+  }
+}

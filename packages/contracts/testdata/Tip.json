@@ -1,0 +1,22 @@
+{
+  "id": "66666666-6666-6666-6666-666666666666",
+  "call_id": "22222222-2222-2222-2222-222222222222",
+  "tenant_id": "33333333-3333-3333-3333-333333333333",
+  "trigger_id": "55555555-5555-5555-5555-555555555555",
+  "utterance_id": "44444444-4444-4444-4444-444444444444",
+  "show": true,
+  "tip": "Mention the ROI calculator link to anchor the price discussion.",
+  "label": "pricing_question",
+  "confidence": 0.88,
+  "playbook_ref": "pricing-objection-handler",
+  "model": "claude-sonnet-4-6",
+  "prompt_version": "v1.0.0",
+  "latency_ms": {
+    "trigger": 45,
+    "llm_first_token": 620,
+    "llm_complete": 980,
+    "total": 1025
+  },
+  "cost_usd": 0.000312,
+  "published_at_ms": 2825
+}
