@@ -9,8 +9,7 @@
     "sidePanel",
     "identity",
     "tabs",
-    "tabCapture",
-    "microphone"
+    "tabCapture"
   ],
 
   "host_permissions": [

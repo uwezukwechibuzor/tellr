@@ -161,6 +161,12 @@ startCaptureBtn.addEventListener("click", () => {
     sendToBackground({ type: "stop_capture" });
     stopAllConnections();
   } else {
+    // Request microphone HERE — this is a user gesture, so Chrome will show
+    // the permission dialog.  We store the stream and use it once capture_ready arrives.
+    navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      .then((stream) => { micStream = stream; })
+      .catch((err) => { console.warn("[Tellr] mic denied:", err); micStream = null; });
+
     sendToBackground({ type: "start_capture" });
     captureStatus.textContent = "Starting…";
     startCaptureBtn.textContent = "⏳ Starting…";
@@ -277,18 +283,20 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
     console.error("[Tellr] coach audio WS error", ev);
   });
 
-  // Also capture microphone so the rep's own voice is included.
-  // In a real call the customer's voice arrives via tab audio; the rep's voice
-  // arrives via the mic.  Mixing both gives the coach the full conversation.
-  try {
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    console.log("[Tellr] microphone captured");
-  } catch (err) {
-    console.warn("[Tellr] mic not available, using tab audio only:", err);
+  // micStream was requested in the button click handler (user gesture context).
+  // Log whether we have it.
+  if (micStream) {
+    console.log("[Tellr] microphone stream ready");
+  } else {
+    console.warn("[Tellr] no mic stream — using tab audio only");
   }
 
   const nativeSampleRate = captureStream.getAudioTracks()[0]?.getSettings().sampleRate ?? 44_100;
   captureCtx = new AudioContext({ sampleRate: nativeSampleRate });
+  // AudioContext created outside a user-gesture may start suspended; resume it.
+  if (captureCtx.state === "suspended") {
+    await captureCtx.resume();
+  }
 
   // Mix tab + mic through a gain node to prevent clipping.
   const mixNode = captureCtx.createGain();
