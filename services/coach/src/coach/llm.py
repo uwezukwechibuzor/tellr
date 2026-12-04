@@ -235,7 +235,7 @@ class GroqLLM:
     def __init__(
         self,
         api_key: str,
-        model: str = "openai/gpt-oss-20b",
+        model: str = "qwen/qwen3.8-27b",
         timeout_s: float = 10.0,
     ) -> None:
         self._api_key = api_key
@@ -290,11 +290,20 @@ class GroqLLM:
             response = await client.chat.completions.create(
                 model=self._model,
                 messages=messages,  # type: ignore[arg-type]
-                response_format={"type": "json_object"},
                 max_tokens=256,
                 timeout=self._timeout_s,
             )
             raw = response.choices[0].message.content or "{}"
+            # Strip markdown code fences if present (```json ... ```)
+            raw = raw.strip()
+            if raw.startswith("```"):
+                raw = raw.split("```", 2)[1]
+                if raw.startswith("json"):
+                    raw = raw[4:]
+                raw = raw.rsplit("```", 1)[0].strip()
+            # Strip <think>...</think> blocks emitted by reasoning models
+            if "<think>" in raw:
+                raw = raw[raw.rfind("</think>") + len("</think>"):].strip()
             data = json.loads(raw)
             label = str(data.get("label", "none"))
             if label not in LABELS:
