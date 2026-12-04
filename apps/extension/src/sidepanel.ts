@@ -31,7 +31,6 @@ const captureStatus   = document.getElementById("capture-status")!;
 // ── WebSocket state ───────────────────────────────────────────────────────────
 
 let captureStream: MediaStream | null = null;
-let micStream: MediaStream | null = null;
 let captureCtx: AudioContext | null = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let captureProcessor: any = null;
@@ -163,27 +162,10 @@ startCaptureBtn.addEventListener("click", () => {
     return;
   }
 
-  captureStatus.textContent = "Allow microphone…";
+  captureStatus.textContent = "Starting…";
   startCaptureBtn.textContent = "⏳ Starting…";
   startCaptureBtn.disabled = true;
-
-  // Ask for mic HERE (user gesture = Chrome shows the dialog).
-  // Only send start_capture AFTER the dialog settles so micStream is ready
-  // before startAudioCapture() runs.
-  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-    .then((stream) => {
-      micStream = stream;
-      console.log("[Tellr] microphone ready");
-    })
-    .catch((err: unknown) => {
-      const e = err as DOMException;
-      console.warn("[Tellr] mic failed — name:", e.name, "message:", e.message);
-      micStream = null;
-    })
-    .finally(() => {
-      captureStatus.textContent = "Starting…";
-      sendToBackground({ type: "start_capture" });
-    });
+  sendToBackground({ type: "start_capture" });
 });
 
 function stopAllConnections(): void {
@@ -201,10 +183,6 @@ function stopAllConnections(): void {
   if (captureStream) {
     captureStream.getTracks().forEach((t) => t.stop());
     captureStream = null;
-  }
-  if (micStream) {
-    micStream.getTracks().forEach((t) => t.stop());
-    micStream = null;
   }
   if (captureWs) {
     captureWs.close();
@@ -295,14 +273,6 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
     console.error("[Tellr] coach audio WS error", ev);
   });
 
-  // micStream was requested in the button click handler (user gesture context).
-  // Log whether we have it.
-  if (micStream) {
-    console.log("[Tellr] microphone stream ready");
-  } else {
-    console.warn("[Tellr] no mic stream — using tab audio only");
-  }
-
   const nativeSampleRate = captureStream.getAudioTracks()[0]?.getSettings().sampleRate ?? 44_100;
   captureCtx = new AudioContext({ sampleRate: nativeSampleRate });
   // AudioContext created outside a user-gesture may start suspended; resume it.
@@ -310,13 +280,9 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
     await captureCtx.resume();
   }
 
-  // Mix tab + mic through a gain node to prevent clipping.
   const mixNode = captureCtx.createGain();
-  mixNode.gain.value = 0.8;
+  mixNode.gain.value = 1.0;
   captureCtx.createMediaStreamSource(captureStream).connect(mixNode);
-  if (micStream) {
-    captureCtx.createMediaStreamSource(micStream).connect(mixNode);
-  }
 
   const bufferSize = 4096;
   // eslint-disable-next-line @typescript-eslint/no-deprecated
