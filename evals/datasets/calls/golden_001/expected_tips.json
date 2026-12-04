@@ -1,0 +1,13 @@
+{
+  "call_id": "golden-001",
+  "description": "Pricing objection — customer says $500/mo is too expensive",
+  "moments": [
+    {
+      "utterance_index": 2,
+      "label": "objection_price",
+      "speaker_role": "customer",
+      "trigger_text": "That seems really expensive. We were thinking more like $200.",
+      "expected_tip_contains": ["value", "ROI", "invest", "return", "cost"]
+    }
+  ]
+}

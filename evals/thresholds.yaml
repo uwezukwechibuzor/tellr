@@ -1,0 +1,18 @@
+# Eval thresholds — enforced by `make eval` and gate tests.
+# Never relax these values to make CI pass; fix the code instead.
+
+# Coach quality (computed over all golden calls)
+tip_precision: 0.85          # fraction of shown tips that are correct
+moment_recall: 0.60          # fraction of labelled moments that produced a tip
+false_tip_rate_per_10min: 1.0 # max unwanted tips per 10 minutes of call
+stale_tip_rate_pct: 2.0      # max % of tips arriving > 4 s after utterance end
+
+# Per-stage p95 latency budgets (milliseconds)
+latency_ms:
+  stt_final: 400        # end-of-speech → STT final result
+  trigger_rules: 50     # deterministic rule evaluation
+  trigger_classifier: 150  # ML classifier
+  llm_first_token: 700  # LLM streaming first token
+  llm_complete: 1100    # LLM complete (tip ≤ 25 words)
+  gateway: 150          # Redis pub/sub → WebSocket → client render
+  end_to_end: 2000      # utterance end → tip visible on screen

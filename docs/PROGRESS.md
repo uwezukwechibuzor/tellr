@@ -81,9 +81,32 @@ See `docs/gates/M2.md` for the full report.
 
 ---
 
-## Milestone 3 — Evals and replay harness (READY TO START)
+## Milestone 3 — Evals and replay harness ✅ COMPLETE
 
-Gate M2 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (84/84 tests cumulative M0–M3, 0 failed)
+See `docs/gates/M3.md` for the full report.
+
+### Tasks
+- [x] `evals/thresholds.yaml` — precision ≥ 0.85, recall ≥ 0.60, false-tip ≤ 1/10 min, stale ≤ 2%, per-stage latency budgets
+- [x] `evals/scorers.py` — pure functions: precision, recall, false_tip_rate, stale_tip_rate, aggregate
+- [x] `evals/replay.py` — `make replay CALL=…` replays a golden call via FileAudioSource + ScriptedSTT; FakeClock makes it instant
+- [x] `evals/run.py` — `make eval` runs all golden calls, checks aggregate metrics against thresholds, writes JSON + MD report
+- [x] `evals/load.py` — `make load N=N` runs N concurrent replays, reports p50/p95/p99 (nearest-rank), exits non-zero if p95 > budget
+- [x] `evals/datasets/calls/golden_001/expected_tips.json` — pricing-objection moment labels for future scoring
+- [x] `pyproject.toml`: added `pyyaml>=6.0.0` to dev-dependencies
+- [x] M3 gate tests: 32 new tests (replay, scorers, load, thresholds)
+- [x] `make gate M=3` passing — **84/84 green (cumulative)**
+
+### Notes
+- `_percentile` uses nearest-rank (ceiling) method: `rank = ceil(n * pct / 100)`.
+- Scorer metrics are vacuously perfect (precision=1.0, recall=1.0) until M4 adds the trigger engine and real tip output.
+- `run_gates.py` now skips writing the gate report in `--test-path` mode, preventing `test_gate_runner_fails_on_skip` from overwriting `M0.md`.
+
+---
+
+## Milestone 4 — Trigger engine + coach LLM (READY TO START)
+
+Gate M3 passed 2026-12-04. Work may begin.
 
 ---
 
