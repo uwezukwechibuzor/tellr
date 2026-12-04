@@ -37,6 +37,7 @@ class ActiveCall:
     bot_id: str
     audio: Any = field(default=None)        # QueueAudioSource
     task: asyncio.Task | None = field(default=None)  # pipeline task
+    on_utterance: Any = field(default=None)  # async callback(STTResult, end_wall_ms)
 
 
 _active: dict[str, ActiveCall] = {}
@@ -44,7 +45,11 @@ _lock = asyncio.Lock()
 
 # ── app ───────────────────────────────────────────────────────────────────────
 
-app = FastAPI(title="Tellr Coach", version="1.0.0")
+app = FastAPI(
+    title="Tellr Coach",
+    version="1.0.0",
+    telemetry={"logs": False, "tracing": False, "metrics": False},
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -56,6 +61,40 @@ app.add_middleware(
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "active_calls": str(len(_active))}
+
+
+@app.post("/test/inject")
+async def test_inject(body: dict[str, Any]) -> dict[str, str]:
+    """Dev-only: inject a fake utterance into an active call to test the tip pipeline.
+
+    POST /test/inject  {"call_id": "...", "text": "the price is too expensive"}
+    Returns immediately; the tip (if triggered) arrives via the normal Redis→gateway path.
+    """
+    call_id = body.get("call_id", "")
+    text = body.get("text", "")
+    if not call_id or not text:
+        return {"error": "call_id and text required"}
+    async with _lock:
+        call = _active.get(call_id)
+    if call is None:
+        # Return list of active calls to help the caller pick the right one.
+        active_ids = list(_active.keys())
+        return {"error": f"call {call_id!r} not active", "active_calls": str(active_ids)}
+    if call.on_utterance is None:
+        return {"error": "pipeline not started yet"}
+
+    from coach.stt import STTResult
+    import time
+
+    now_ms = int(time.time() * 1000)
+    result = STTResult(
+        text=text, words=[], speaker=1,
+        start_ms=now_ms, end_ms=now_ms + len(text) * 60,
+        is_final=True, speech_final=True, confidence=1.0,
+    )
+    asyncio.create_task(call.on_utterance(result, now_ms))
+    log.info("test_inject: fired %r on call %s", text, call_id)
+    return {"status": "injected", "call_id": call_id, "text": text}
 
 
 @app.get("/calls")
@@ -118,12 +157,17 @@ async def audio_ws(websocket: WebSocket, call_id: str) -> None:
     if call.audio is None:
         call.audio, call.task = await _start_pipeline(call)
 
+    frame_count = 0
     try:
         while True:
             msg = await websocket.receive()
             # Binary frame from Chrome extension: raw 16 kHz S16LE PCM.
             raw_bytes: bytes | None = msg.get("bytes")
             if raw_bytes:
+                frame_count += 1
+                if frame_count == 1 or frame_count % 50 == 0:
+                    log.info("ws: frame #%d bytes=%d", frame_count, len(raw_bytes),
+                             extra={"call_id": call_id})
                 await call.audio.push_frame(raw_bytes)
                 continue
             # Text/JSON frame from Recall.ai.
@@ -162,19 +206,25 @@ async def _start_pipeline(call: ActiveCall) -> tuple[Any, asyncio.Task]:
     buf = TranscriptBuffer()
     engine = TriggerEngine(playbook)
 
-    # LLM: use Anthropic if key is set, else scripted stub
+    # LLM: Groq (free) → Anthropic → scripted stub
+    groq_key = os.environ.get("GROQ_API_KEY", "")
     anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if anthropic_key:
+    if groq_key:
+        from coach.llm import GroqLLM
+        llm = GroqLLM(api_key=groq_key)
+        log.info("LLM: Groq (llama-3.1-8b-instant)")
+    elif anthropic_key:
         from coach.llm import AnthropicLLM
         llm = AnthropicLLM(
             api_key=anthropic_key,
             model=os.environ.get("COACH_MODEL", "claude-sonnet-4-6"),
             fallback_model=os.environ.get("COACH_FALLBACK_MODEL", "claude-haiku-4-5-20251001"),
         )
+        log.info("LLM: Anthropic")
     else:
-        log.warning("ANTHROPIC_API_KEY not set — using scripted stub LLM")
+        log.warning("No LLM key set (GROQ_API_KEY / ANTHROPIC_API_KEY) — using scripted stub")
         llm = ScriptedLLM([
-            TipResponse(show=True, tip="Demo tip — set ANTHROPIC_API_KEY for real coaching.",
+            TipResponse(show=True, tip="Demo tip — set GROQ_API_KEY for real coaching.",
                         label="objection_price", confidence=0.9, playbook_ref=None),
         ])
 
@@ -195,13 +245,17 @@ async def _start_pipeline(call: ActiveCall) -> tuple[Any, asyncio.Task]:
         clock=clock,
     )
 
-    # STT: use Deepgram if key is set
+    # STT: Groq Whisper (free) → Deepgram → silent stub
     deepgram_key = os.environ.get("DEEPGRAM_API_KEY", "")
-    if deepgram_key:
+    if groq_key:
+        from coach.stt import GroqSTT
+        stt = GroqSTT(api_key=groq_key)
+        log.info("STT: Groq (whisper-large-v3-turbo)")
+    elif deepgram_key:
         stt = DeepgramSTT(api_key=deepgram_key)
+        log.info("STT: Deepgram")
     else:
-        log.warning("DEEPGRAM_API_KEY not set — no transcription")
-        # Return empty iterator — pipeline runs but produces no utterances
+        log.warning("No STT key set (GROQ_API_KEY / DEEPGRAM_API_KEY) — no transcription")
         stt = ScriptedSTT([])
 
     async def on_utterance(result: STTResult, end_wall_ms: int) -> None:
@@ -222,6 +276,9 @@ async def _start_pipeline(call: ActiveCall) -> tuple[Any, asyncio.Task]:
         clock=clock,
         on_utterance=on_utterance,
     )
+
+    # Store the on_utterance callback so /test/inject can fire fake utterances.
+    call.on_utterance = on_utterance
 
     ctx = CallContext(call_id=call.call_id, tenant_id=call.tenant_id)
     task = asyncio.create_task(
