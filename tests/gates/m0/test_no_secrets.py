@@ -89,16 +89,34 @@ def parse_env_example() -> set[str]:
     return names
 
 
+def _find_gitleaks() -> str:
+    """Return the gitleaks executable path, checking PATH and common install dirs."""
+    import shutil
+    if exe := shutil.which("gitleaks"):
+        return exe
+    for candidate in [
+        Path.home() / "bin" / "gitleaks",
+        Path.home() / ".local" / "bin" / "gitleaks",
+        Path("/usr/local/bin/gitleaks"),
+    ]:
+        if candidate.exists():
+            return str(candidate)
+    raise FileNotFoundError(
+        "gitleaks not found on PATH or in ~/bin, ~/.local/bin, /usr/local/bin.\n"
+        "Install it: https://github.com/gitleaks/gitleaks/releases"
+    )
+
+
 def test_no_secrets() -> None:
     """gitleaks must find no secrets in the repo."""
-    # Use git mode if .git exists (more accurate), otherwise filesystem scan
+    gitleaks = _find_gitleaks()
     git_dir = REPO_ROOT / ".git"
     if git_dir.exists():
-        cmd = ["gitleaks", "detect", "--source", str(REPO_ROOT),
+        cmd = [gitleaks, "detect", "--source", str(REPO_ROOT),
                "--config", str(REPO_ROOT / ".gitleaks.toml"),
                "--redact", "--exit-code", "1", "--no-banner"]
     else:
-        cmd = ["gitleaks", "detect", "--source", str(REPO_ROOT),
+        cmd = [gitleaks, "detect", "--source", str(REPO_ROOT),
                "--config", str(REPO_ROOT / ".gitleaks.toml"),
                "--no-git", "--redact", "--exit-code", "1", "--no-banner"]
     result = subprocess.run(

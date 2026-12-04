@@ -1,0 +1,74 @@
+{
+  "call_id": "golden-001",
+  "tenant_id": "test-tenant-001",
+  "description": "Synthetic sales call — pricing objection scenario (no real audio or transcripts)",
+  "utterances": [
+    {
+      "text": "Thanks for taking the time today. Can you walk me through your pricing?",
+      "speaker": 0,
+      "speaker_role": "rep",
+      "start_ms": 0,
+      "end_ms": 3200,
+      "is_final": true,
+      "speech_final": true,
+      "confidence": 0.98,
+      "words": [
+        {"word": "Thanks", "start_ms": 0, "end_ms": 300, "confidence": 0.99, "speaker": 0},
+        {"word": "for", "start_ms": 310, "end_ms": 450, "confidence": 0.98, "speaker": 0},
+        {"word": "taking", "start_ms": 460, "end_ms": 700, "confidence": 0.97, "speaker": 0},
+        {"word": "the", "start_ms": 710, "end_ms": 820, "confidence": 0.99, "speaker": 0},
+        {"word": "time", "start_ms": 830, "end_ms": 1050, "confidence": 0.98, "speaker": 0},
+        {"word": "today", "start_ms": 1060, "end_ms": 1400, "confidence": 0.97, "speaker": 0},
+        {"word": "Can", "start_ms": 1600, "end_ms": 1800, "confidence": 0.98, "speaker": 0},
+        {"word": "you", "start_ms": 1810, "end_ms": 1950, "confidence": 0.99, "speaker": 0},
+        {"word": "walk", "start_ms": 1960, "end_ms": 2200, "confidence": 0.98, "speaker": 0},
+        {"word": "me", "start_ms": 2210, "end_ms": 2350, "confidence": 0.99, "speaker": 0},
+        {"word": "through", "start_ms": 2360, "end_ms": 2600, "confidence": 0.98, "speaker": 0},
+        {"word": "your", "start_ms": 2610, "end_ms": 2800, "confidence": 0.97, "speaker": 0},
+        {"word": "pricing", "start_ms": 2810, "end_ms": 3200, "confidence": 0.98, "speaker": 0}
+      ]
+    },
+    {
+      "text": "Sure. Our standard plan is $500 per month.",
+      "speaker": 0,
+      "speaker_role": "rep",
+      "start_ms": 3500,
+      "end_ms": 6000,
+      "is_final": true,
+      "speech_final": true,
+      "confidence": 0.97,
+      "words": [
+        {"word": "Sure", "start_ms": 3500, "end_ms": 3800, "confidence": 0.99, "speaker": 0},
+        {"word": "Our", "start_ms": 4000, "end_ms": 4200, "confidence": 0.98, "speaker": 0},
+        {"word": "standard", "start_ms": 4210, "end_ms": 4600, "confidence": 0.97, "speaker": 0},
+        {"word": "plan", "start_ms": 4610, "end_ms": 4900, "confidence": 0.98, "speaker": 0},
+        {"word": "is", "start_ms": 4910, "end_ms": 5050, "confidence": 0.99, "speaker": 0},
+        {"word": "$500", "start_ms": 5060, "end_ms": 5400, "confidence": 0.98, "speaker": 0},
+        {"word": "per", "start_ms": 5410, "end_ms": 5600, "confidence": 0.98, "speaker": 0},
+        {"word": "month", "start_ms": 5610, "end_ms": 6000, "confidence": 0.97, "speaker": 0}
+      ]
+    },
+    {
+      "text": "That seems really expensive. We were thinking more like $200.",
+      "speaker": 1,
+      "speaker_role": "customer",
+      "start_ms": 6500,
+      "end_ms": 9800,
+      "is_final": true,
+      "speech_final": true,
+      "confidence": 0.96,
+      "words": [
+        {"word": "That", "start_ms": 6500, "end_ms": 6700, "confidence": 0.98, "speaker": 1},
+        {"word": "seems", "start_ms": 6710, "end_ms": 6950, "confidence": 0.97, "speaker": 1},
+        {"word": "really", "start_ms": 6960, "end_ms": 7200, "confidence": 0.96, "speaker": 1},
+        {"word": "expensive", "start_ms": 7210, "end_ms": 7700, "confidence": 0.97, "speaker": 1},
+        {"word": "We", "start_ms": 7900, "end_ms": 8050, "confidence": 0.98, "speaker": 1},
+        {"word": "were", "start_ms": 8060, "end_ms": 8250, "confidence": 0.98, "speaker": 1},
+        {"word": "thinking", "start_ms": 8260, "end_ms": 8600, "confidence": 0.97, "speaker": 1},
+        {"word": "more", "start_ms": 8610, "end_ms": 8800, "confidence": 0.98, "speaker": 1},
+        {"word": "like", "start_ms": 8810, "end_ms": 9050, "confidence": 0.97, "speaker": 1},
+        {"word": "$200", "start_ms": 9060, "end_ms": 9800, "confidence": 0.96, "speaker": 1}
+      ]
+    }
+  ]
+}

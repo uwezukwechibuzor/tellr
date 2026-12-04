@@ -156,7 +156,13 @@ def main() -> int:
     summary = parse_junit(junit_xml)
 
     commit = get_commit()
-    report_path = write_gate_report(args.milestone, summary, commit)
+    # Skip writing the gate report when --test-path is used; that mode is only for
+    # internal test-infrastructure checks (e.g. test_gate_runner_fails_on_skip) and
+    # must not overwrite the real milestone report.
+    if args.test_path:
+        report_path = Path("<skipped — test-path mode>")
+    else:
+        report_path = write_gate_report(args.milestone, summary, commit)
 
     print(f"\n{'='*60}")
     print(f"  Gate M{args.milestone} summary")

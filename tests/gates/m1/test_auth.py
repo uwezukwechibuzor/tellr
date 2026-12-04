@@ -77,8 +77,20 @@ def test_tampered_token_rejected() -> None:
     )
     token = r.json().get("token", "")
 
-    # Flip the last character of the signature to tamper with it
-    tampered = token[:-1] + ("X" if token[-1] != "X" else "Y")
+    # Modify a character in the MIDDLE of the signature (not the last).
+    # The last base64url char of a 32-byte HMAC-SHA256 encodes only 4 significant
+    # bits; changing it to a character in the same 4-bit group leaves the decoded
+    # bytes identical, so the HMAC still verifies.  Middle characters have all
+    # 6 bits significant, so any substitution definitively corrupts the signature.
+    parts = token.split(".")
+    assert len(parts) == 3, f"Unexpected JWT shape: {token}"
+    sig = parts[2]
+    mid = len(sig) // 2
+    orig = sig[mid]
+    replacement = "X" if orig != "X" else "Y"
+    tampered_sig = sig[:mid] + replacement + sig[mid + 1:]
+    tampered = ".".join(parts[:2]) + "." + tampered_sig
+
     r2 = requests.get(
         f"{API_URL}/api/v1/me",
         headers={"Authorization": f"Bearer {tampered}"},

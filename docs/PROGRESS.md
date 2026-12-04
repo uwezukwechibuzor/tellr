@@ -52,9 +52,38 @@ See `docs/gates/M1.md` for the full report.
 
 ---
 
-## Milestone 2 — Audio in + live transcript (READY TO START)
+## Milestone 2 — Audio in + live transcript ✅ COMPLETE
 
-Gate M1 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (52/52 tests cumulative M0+M1+M2, 0 failed)
+See `docs/gates/M2.md` for the full report.
+
+### Tasks
+- [x] `Clock` protocol + `RealClock` + `FakeClock` (`services/coach/src/coach/clock.py`)
+- [x] `AudioSource` protocol + `FileAudioSource` + `RecallAudioSource` stub (`audio.py`)
+- [x] `STTProvider` protocol + `STTResult`/`STTWord` + `ScriptedSTT` + `DeepgramSTT` (`stt.py`)
+  — SDK: deepgram-sdk v7 (Fern-generated); uses `client.listen.v1.connect()` async context manager
+- [x] `TranscriptBuffer` — thread-safe, only stores `is_final=True`, `get_window(90s)` (`transcript.py`)
+- [x] `Pipeline` — `AudioSource → STT → TranscriptBuffer`, `CancelledError` propagates cleanly (`pipeline.py`)
+- [x] Synthetic test dataset: `evals/datasets/calls/golden_001/` (PCM silence + scripted sales call)
+- [x] M2 gate tests: 23 new tests (audio, stt, transcript, pipeline)
+- [x] Fixed M0/M1 regressions: `gitleaks` path resolution + JWT tamper test base64 edge-case
+- [x] `make gate M=2` passing — **52/52 green (cumulative)**
+
+### Notes
+- Deepgram SDK v7 is Fern-generated; `client.listen.v1.connect()` is an `asynccontextmanager`
+  that yields `AsyncV1SocketClient`; iterate with `async for msg in socket`.
+- `RecallAudioSource` decodes `audio_mixed_raw.data` frames (base64 PCM); sends WebSocket pings
+  every 30 s to prevent idle timeout disconnect.
+- JWT `test_tampered_token_rejected`: the last base64url char of a 32-byte HMAC-SHA256 signature
+  encodes only 4 significant bits — same-group substitution leaves HMAC valid. Fixed by modifying
+  a middle character (all 6 bits significant).
+- `gitleaks` binary at `~/bin/gitleaks`; test now uses `shutil.which` + fallback paths.
+
+---
+
+## Milestone 3 — Evals and replay harness (READY TO START)
+
+Gate M2 passed 2026-12-04. Work may begin.
 
 ---
 
