@@ -160,18 +160,29 @@ startCaptureBtn.addEventListener("click", () => {
   if (capturing) {
     sendToBackground({ type: "stop_capture" });
     stopAllConnections();
-  } else {
-    // Request microphone HERE — this is a user gesture, so Chrome will show
-    // the permission dialog.  We store the stream and use it once capture_ready arrives.
-    navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-      .then((stream) => { micStream = stream; })
-      .catch((err) => { console.warn("[Tellr] mic denied:", err); micStream = null; });
-
-    sendToBackground({ type: "start_capture" });
-    captureStatus.textContent = "Starting…";
-    startCaptureBtn.textContent = "⏳ Starting…";
-    startCaptureBtn.disabled = true;
+    return;
   }
+
+  captureStatus.textContent = "Allow microphone…";
+  startCaptureBtn.textContent = "⏳ Starting…";
+  startCaptureBtn.disabled = true;
+
+  // Ask for mic HERE (user gesture = Chrome shows the dialog).
+  // Only send start_capture AFTER the dialog settles so micStream is ready
+  // before startAudioCapture() runs.
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then((stream) => {
+      micStream = stream;
+      console.log("[Tellr] microphone ready");
+    })
+    .catch((err) => {
+      console.warn("[Tellr] mic denied — using tab audio only:", err);
+      micStream = null;
+    })
+    .finally(() => {
+      captureStatus.textContent = "Starting…";
+      sendToBackground({ type: "start_capture" });
+    });
 });
 
 function stopAllConnections(): void {
