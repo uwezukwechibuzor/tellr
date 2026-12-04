@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS tip_feedback;
+DROP TABLE IF EXISTS tips;
+DROP TABLE IF EXISTS triggers;

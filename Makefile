@@ -73,7 +73,7 @@ contracts:
 
 migrate:
 	@if [ -f services/api/go.mod ]; then \
-		(cd services/api && $(GO) run ./cmd/migrate/...); \
+		(cd services/api && $(GO) run . -migrate); \
 	else \
 		echo "API service not built yet"; \
 	fi

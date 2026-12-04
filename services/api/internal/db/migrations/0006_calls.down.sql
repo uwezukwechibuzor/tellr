@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS utterances;
+DROP TABLE IF EXISTS participants;
+DROP TABLE IF EXISTS calls;

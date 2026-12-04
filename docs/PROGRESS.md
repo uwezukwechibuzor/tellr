@@ -31,13 +31,33 @@ _None for M0._
 
 ---
 
-## Milestone 1 — Data model, auth, tenancy (READY TO START)
+## Milestone 1 — Data model, auth, tenancy ✅ COMPLETE
 
-Gate M0 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (29/29 tests cumulative M0+M1, 0 failed)
+See `docs/gates/M1.md` for the full report.
+
+### Tasks
+- [x] 10 golang-migrate SQL migration files (0001–0010): all core tables + RLS policies
+- [x] Tables: tenants, users, memberships, integrations, playbooks, playbook_chunks (pgvector), calls, participants, utterances, triggers, tips, tip_feedback, call_summaries, audit_log
+- [x] RLS on all tenant-scoped tables via `app.tenant_id` session variable
+- [x] `tellr_app` non-superuser role for runtime (RLS only enforces for non-superusers)
+- [x] `services/api` Go service: config, pgx pool, embed-based migrations, JWT auth (HS256), chi router, health/me/token handlers
+- [x] M1 gate tests: table existence, RLS enabled, migrations idempotent, auth round-trip, tamper rejection, API health
+- [x] `make gate M=1` passing — **29/29 green (cumulative)**
+
+### Notes
+- RLS in Postgres does NOT apply to superusers — the `tellr` user (POSTGRES_USER) is a superuser. Added `tellr_app` role + `SET ROLE` in tests to verify RLS enforcement.
+- golang-migrate's pgx/v5 driver uses `pgx5://` scheme; config rewrites `postgresql://` → `pgx5://` for migrations.
+- Dev token endpoint (`POST /auth/token`) is only mounted when `ENV=dev`.
 
 ---
 
-## Milestone 2 — Audio in + live transcript (NOT STARTED)
+## Milestone 2 — Audio in + live transcript (READY TO START)
+
+Gate M1 passed 2026-12-04. Work may begin.
+
+---
+
 ## Milestone 3 — Evals and replay harness (NOT STARTED)
 ## Milestone 4 — Trigger engine + coach LLM (NOT STARTED)
 ## Milestone 5 — Rep experience (Chrome extension) (NOT STARTED)
