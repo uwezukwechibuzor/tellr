@@ -61,7 +61,8 @@ class RedisPublisher:
     async def publish(self, tenant_id: str, call_id: str, tip_payload: dict) -> None:  # type: ignore[type-arg]
         channel = f"t:{tenant_id}:call:{call_id}:tips"
         client = await self._get_client()
-        await client.xadd(channel, {"data": json.dumps(tip_payload)}, maxlen=100)  # type: ignore[attr-defined]
+        msg_id = await client.xadd(channel, {"data": json.dumps(tip_payload)}, maxlen=100)  # type: ignore[attr-defined]
+        log.info("tip published to Redis channel=%s msg_id=%s tip=%r", channel, msg_id, tip_payload.get("tip", "")[:60])
 
     async def close(self) -> None:
         if self._client is not None:

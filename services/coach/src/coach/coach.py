@@ -80,7 +80,9 @@ class Coach:
             return None
 
         # Confidence threshold
+        log.info("llm response show=%s confidence=%.2f tip=%r", tip_resp.show, tip_resp.confidence, tip_resp.tip[:60])
         if not tip_resp.show or tip_resp.confidence < self.playbook.threshold:
+            log.info("tip suppressed: show=%s confidence=%.2f threshold=%.2f", tip_resp.show, tip_resp.confidence, self.playbook.threshold)
             return None
 
         # Word-count guard — truncate rather than suppress
