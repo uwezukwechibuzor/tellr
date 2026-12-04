@@ -160,12 +160,34 @@ See `docs/gates/M5.md` for the full report.
 
 ---
 
-## Milestone 6 — Post-call intelligence (READY TO START)
+## Milestone 6 — Post-call intelligence ✅ COMPLETE
 
-Gate M5 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (213/213 tests cumulative M0–M6, 0 failed)
+See `docs/gates/M6.md` for the full report.
+
+### Tasks
+- [x] `services/workers/src/workers/pii.py` — PII redaction (email, card-before-phone ordering, digit-boundary guards on phone)
+- [x] `services/workers/src/workers/jobs/scorecard.py` — talk ratio, question count, filler-word density; pure Python
+- [x] `services/workers/src/workers/jobs/summary.py` — ScriptedSummaryLLM + AnthropicSummaryLLM (tool_use, prompt caching); prompt in `prompts/summary_v1.md`
+- [x] `services/workers/src/workers/jobs/embeddings.py` — text chunking (100-word windows, 20-word overlap), EmbeddingFn/EmbeddingStore protocols, NullEmbeddingStore + ConstantEmbeddingFn for tests
+- [x] `services/workers/src/workers/consumer.py` — WorkerConsumer dispatches jobs concurrently; each job is independently fault-isolated
+- [x] `services/workers/prompts/summary_v1.md` — versioned summary system prompt
+- [x] M6 gate tests: 62 new tests (pii, scorecard, summary, embeddings, consumer integration)
+- [x] `make gate M=6` passing — **213/213 green (cumulative)**
+
+### Notes
+- Phone regex must run AFTER card regex (or use digit-boundary guards) — a 16-digit card number contains a valid 10-digit phone match.
+- `_event([])` test helper with `or` shorthand returns default instead of empty list; use `is None` check.
+- `ScorecardJob` uses `UtteranceForScore` from `workers.jobs.scorecard` (not coach's `STTResult`).
+- `WorkerConsumer._run_job_safe` wraps each job in try/except so unhandled exceptions become `JobResult(success=False)`.
 
 ---
 
-## Milestone 6 — Post-call intelligence (NOT STARTED)
+## Milestone 7 — Production hardening (READY TO START)
+
+Gate M6 passed 2026-12-04. Work may begin.
+
+---
+
 ## Milestone 7 — Production hardening (NOT STARTED)
 ## Milestone 8 — Pilot readiness (NOT STARTED)
