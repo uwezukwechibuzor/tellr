@@ -25,10 +25,17 @@ class Publisher(Protocol):
 
 
 class NullPublisher:
-    """No-op publisher — used in tests and when Redis is unavailable."""
+    """No-op publisher — used in tests and when Redis is unavailable.
+
+    Records all published payloads in `self.messages` for test assertions.
+    """
+
+    def __init__(self) -> None:
+        self.messages: list[dict] = []  # type: ignore[type-arg]
 
     async def publish(self, tenant_id: str, call_id: str, tip_payload: dict) -> None:  # type: ignore[type-arg]
         log.debug("NullPublisher: %s", tip_payload.get("tip", ""))
+        self.messages.append(tip_payload)
 
     async def close(self) -> None:
         pass

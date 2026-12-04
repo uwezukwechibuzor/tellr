@@ -11,6 +11,24 @@ import (
 	"github.com/tellr-ai/tellr/api/internal/auth"
 )
 
+// MaxBodyBytes is the default maximum allowed request body size (1 MiB).
+const MaxBodyBytes int64 = 1 << 20
+
+// LimitBody rejects requests whose Content-Length exceeds maxBytes and wraps
+// the body with http.MaxBytesReader to enforce the limit on streaming reads.
+func LimitBody(maxBytes int64) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.ContentLength > maxBytes {
+				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 type contextKey int
 
 const (

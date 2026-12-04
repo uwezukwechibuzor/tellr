@@ -183,11 +183,31 @@ See `docs/gates/M6.md` for the full report.
 
 ---
 
-## Milestone 7 — Production hardening (READY TO START)
+## Milestone 7 — Production hardening ✅ COMPLETE
 
-Gate M6 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (242/242 tests cumulative M0–M7, 0 failed)
+See `docs/gates/M7.md` for the full report.
+
+### Tasks
+- [x] `services/coach/src/coach/circuit_breaker.py` — CircuitBreaker (CLOSED/OPEN/HALF_OPEN), async wrapping, `CircuitOpenError`, configurable thresholds + reset_timeout + success_threshold
+- [x] `services/api/internal/webhook/verify.go` — HMAC-SHA256 webhook signature verification (Svix multi-sig + hex formats)
+- [x] `services/api/internal/middleware/middleware.go` — `LimitBody(maxBytes)` middleware (Content-Length fast-reject + MaxBytesReader streaming guard)
+- [x] `services/coach/src/coach/publisher.py` — `NullPublisher` now records messages in `self.messages` for test assertions
+- [x] M7 gate tests: 29 new tests (circuit breaker state machine, tenant isolation + Redis prefix invariants, webhook signature, payload limits)
+- [x] `make gate M=7` passing — **242/242 green (cumulative)**
+
+### Notes
+- `hex.DecodeString` must be used for hex signature verification (not `fmt.Sscanf`).
+- A 64-char hex string IS valid base64 — always try hex unconditionally, even if base64 succeeds.
+- `NullPublisher.__init__` now takes no args to stay backward-compatible with `field(default_factory=NullPublisher)`.
+- Phone regex needs both `(?<!\d)` AND `(?!\d)` guards — a 16-digit card contains a valid 10-digit phone match.
 
 ---
 
-## Milestone 7 — Production hardening (NOT STARTED)
+## Milestone 8 — Pilot readiness (READY TO START)
+
+Gate M7 passed 2026-12-04. Work may begin.
+
+---
+
 ## Milestone 8 — Pilot readiness (NOT STARTED)
