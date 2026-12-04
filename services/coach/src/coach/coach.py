@@ -1,0 +1,128 @@
+"""Coach — orchestrates trigger engine → LLM → tip filtering → publisher.
+
+Tip filtering rules (per AGENTS.md §6):
+  - Drop if show=False
+  - Drop if confidence < playbook.threshold (default 0.7)
+  - Drop if tip duplicates one from the last 120 s
+  - Drop if cooldown has not elapsed since last tip
+  - Drop if tip arrives > 4 s after the utterance ended (stale)
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import uuid
+from dataclasses import dataclass, field
+
+from coach.clock import Clock, RealClock
+from coach.llm import LLMProvider, TipResponse
+from coach.playbook import Playbook
+from coach.publisher import NullPublisher, Publisher
+from coach.stt import STTResult
+from coach.transcript import TranscriptBuffer
+from coach.trigger import SpeakerRole, TriggerEngine, TriggerResult
+
+log = logging.getLogger(__name__)
+
+_DEDUP_WINDOW_S = 120
+_STALE_THRESHOLD_MS = 4000
+
+
+def _tip_hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+@dataclass
+class Coach:
+    """Per-call coach instance.  Create one per call, discard when call ends."""
+
+    playbook: Playbook
+    trigger_engine: TriggerEngine
+    llm: LLMProvider
+    buffer: TranscriptBuffer
+    publisher: Publisher = field(default_factory=NullPublisher)
+    clock: Clock = field(default_factory=RealClock)
+
+    # State — use -inf so the first tip always passes the cooldown check
+    _last_tip_at: float = field(default=-float("inf"), init=False, repr=False)
+    _recent_hashes: list[tuple[float, str]] = field(default_factory=list, init=False, repr=False)
+
+    async def on_utterance(
+        self,
+        result: STTResult,
+        role: SpeakerRole,
+        call_id: str,
+        utterance_end_wall_ms: int,
+    ) -> TipResponse | None:
+        """Process one final utterance.  Returns the tip if shown, else None."""
+        trigger = self.trigger_engine.evaluate(result, role)
+        if not trigger.fired:
+            return None
+
+        # Cooldown check
+        now = self.clock.now()
+        if now - self._last_tip_at < self.playbook.cooldown_s:
+            log.debug("cooldown active, suppressing tip")
+            return None
+
+        transcript_window = self.buffer.get_window(90.0)
+        tip_resp = await self.llm.generate_tip(
+            transcript_window=transcript_window,
+            trigger=trigger,
+            playbook_snippet=self._playbook_snippet(trigger.rule_id),
+        )
+
+        # Stale check
+        fired_at_ms = int(self.clock.now() * 1000)
+        if (fired_at_ms - utterance_end_wall_ms) > _STALE_THRESHOLD_MS:
+            log.debug("tip stale (%d ms), suppressing", fired_at_ms - utterance_end_wall_ms)
+            return None
+
+        # Confidence threshold
+        if not tip_resp.show or tip_resp.confidence < self.playbook.threshold:
+            return None
+
+        # Word-count guard
+        if tip_resp.word_count() > self.playbook.max_tip_words:
+            log.warning("tip exceeds max_tip_words (%d), suppressing", self.playbook.max_tip_words)
+            return None
+
+        # Dedup: drop if same content shown in last 120 s
+        h = _tip_hash(tip_resp.tip)
+        self._prune_hashes(now)
+        if any(hsh == h for _, hsh in self._recent_hashes):
+            log.debug("duplicate tip suppressed")
+            return None
+
+        # Publish
+        tip_id = str(uuid.uuid4())
+        payload = {
+            "id": tip_id,
+            "call_id": call_id,
+            "tenant_id": self.playbook.tenant_id,
+            "trigger_label": trigger.label,
+            "tip": tip_resp.tip,
+            "label": tip_resp.label,
+            "confidence": tip_resp.confidence,
+            "playbook_ref": tip_resp.playbook_ref or trigger.rule_id,
+            "prompt_version": tip_resp.prompt_version,
+            "model": tip_resp.model,
+            "published_at_ms": fired_at_ms,
+        }
+        await self.publisher.publish(self.playbook.tenant_id, call_id, payload)
+
+        self._last_tip_at = now
+        self._recent_hashes.append((now, h))
+        return tip_resp
+
+    def _playbook_snippet(self, rule_id: str | None) -> str:
+        if not rule_id:
+            return self.playbook.system_prompt_extra
+        for rule in self.playbook.rules:
+            if rule.rule_id == rule_id:
+                return f"Rule: {rule.rule_id} ({rule.label})\n{self.playbook.system_prompt_extra}"
+        return self.playbook.system_prompt_extra
+
+    def _prune_hashes(self, now: float) -> None:
+        cutoff = now - _DEDUP_WINDOW_S
+        self._recent_hashes = [(t, h) for t, h in self._recent_hashes if t >= cutoff]

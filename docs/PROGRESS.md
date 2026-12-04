@@ -104,15 +104,37 @@ See `docs/gates/M3.md` for the full report.
 
 ---
 
-## Milestone 4 — Trigger engine + coach LLM (READY TO START)
+## Milestone 4 — Trigger engine + coach LLM ✅ COMPLETE
 
-Gate M3 passed 2026-12-04. Work may begin.
+### Gate: PASS — 2026-12-04 (118/118 tests cumulative M0–M4, 0 failed)
+See `docs/gates/M4.md` for the full report.
+
+### Tasks
+- [x] `Playbook` / `PlaybookRule` — keyword/regex/competitor rules, per-tenant threshold + cooldown
+- [x] `TriggerEngine` — stage-1 deterministic rules; fires ONLY on customer utterances
+- [x] `LLMProvider` protocol + `ScriptedLLM` (tests) + `AnthropicLLM` (tool_use, prompt caching on system prefix, retry-once with fallback model)
+- [x] `TipResponse` — validated (label, confidence, word-count ≤ 25)
+- [x] `Coach` — orchestrates trigger → LLM → filtering (confidence, stale, cooldown, dedup) → publisher
+- [x] `Publisher` protocol + `NullPublisher` (tests) + `RedisPublisher` (Redis XADD stream)
+- [x] `services/coach/prompts/coach_v1.md` — versioned system prompt, never inlined in code
+- [x] `Pipeline` extended with optional `on_utterance` callback; coaching failures never stop the call
+- [x] M4 gate tests: 34 new tests (trigger, llm, coach, pipeline+coach integration)
+- [x] `make gate M=4` passing — **118/118 green (cumulative)**
+
+### Notes
+- `_last_tip_at` must initialize to `-inf`, not `0.0`: clock starts at 0 and `0 - 0 < cooldown_s` suppresses the first tip.
+- `AnthropicLLM` uses `tool_choice={"type": "tool", "name": "emit_tip"}` to force structured JSON output.
+- Prompt caching: system prompt sent as `[{"type":"text","text":...,"cache_control":{"type":"ephemeral"}}]`.
+- `COACH_MODEL` / `COACH_FALLBACK_MODEL` come from env/config — never hardcoded.
 
 ---
 
-## Milestone 3 — Evals and replay harness (NOT STARTED)
-## Milestone 4 — Trigger engine + coach LLM (NOT STARTED)
-## Milestone 5 — Rep experience (Chrome extension) (NOT STARTED)
+## Milestone 5 — Rep experience: Chrome extension (READY TO START)
+
+Gate M4 passed 2026-12-04. Work may begin.
+
+---
+
 ## Milestone 6 — Post-call intelligence (NOT STARTED)
 ## Milestone 7 — Production hardening (NOT STARTED)
 ## Milestone 8 — Pilot readiness (NOT STARTED)
