@@ -212,7 +212,7 @@ async def _start_pipeline(call: ActiveCall) -> tuple[Any, asyncio.Task]:
     if groq_key:
         from coach.llm import GroqLLM
         llm = GroqLLM(api_key=groq_key)
-        log.info("LLM: Groq (llama-3.1-8b-instant)")
+        log.info("LLM: Groq (%s)", os.environ.get("COACH_MODEL", "openai/gpt-oss-20b"))
     elif anthropic_key:
         from coach.llm import AnthropicLLM
         llm = AnthropicLLM(

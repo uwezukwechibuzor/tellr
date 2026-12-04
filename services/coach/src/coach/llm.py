@@ -223,3 +223,97 @@ class AnthropicLLM:
 
     async def close(self) -> None:
         pass
+
+
+class GroqLLM:
+    """Groq LLM for tip generation using Llama 3.1 (free tier).
+
+    Ref: https://console.groq.com/docs/openai
+    Uses Groq's OpenAI-compatible chat completions API with JSON mode.
+    """
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "openai/gpt-oss-20b",
+        timeout_s: float = 10.0,
+    ) -> None:
+        self._api_key = api_key
+        self._model = model
+        self._timeout_s = timeout_s
+        self._system_prompt = AnthropicLLM._load_system_prompt()
+
+    def _build_messages(
+        self,
+        transcript_window: list[STTResult],
+        trigger: TriggerResult,
+        playbook_snippet: str,
+    ) -> list[dict]:
+        schema_hint = (
+            '{"show": true|false, "tip": "≤25 words", '
+            '"label": "' + "|".join(LABELS) + '", '
+            '"confidence": 0.0-1.0, "playbook_ref": "string or null"}'
+        )
+        system = (
+            self._system_prompt
+            + "\n\nRespond with ONLY valid JSON — no markdown fences, no extra text:\n"
+            + schema_hint
+        )
+        lines = [
+            f"## Trigger\nLabel: {trigger.label}",
+            f"Matched text: {trigger.matched_text or '(none)'}",
+            "",
+            "## Playbook guidance",
+            playbook_snippet or "(no specific guidance)",
+            "",
+            "## Recent transcript (last 90 s)",
+        ]
+        for u in transcript_window[-15:]:
+            role = "REP" if u.speaker == 0 else "CUSTOMER"
+            lines.append(f"[{role}] {u.text}")
+        return [
+            {"role": "system", "content": system},
+            {"role": "user", "content": "\n".join(lines)},
+        ]
+
+    async def generate_tip(
+        self,
+        transcript_window: list[STTResult],
+        trigger: TriggerResult,
+        playbook_snippet: str,
+    ) -> TipResponse:
+        from groq import AsyncGroq  # lazy import — works without key in tests
+
+        client = AsyncGroq(api_key=self._api_key)
+        messages = self._build_messages(transcript_window, trigger, playbook_snippet)
+        try:
+            response = await client.chat.completions.create(
+                model=self._model,
+                messages=messages,  # type: ignore[arg-type]
+                response_format={"type": "json_object"},
+                max_tokens=256,
+                timeout=self._timeout_s,
+            )
+            raw = response.choices[0].message.content or "{}"
+            data = json.loads(raw)
+            label = str(data.get("label", "none"))
+            if label not in LABELS:
+                label = "none"
+            usage = response.usage
+            return TipResponse(
+                show=bool(data.get("show", False)),
+                tip=str(data.get("tip", "")),
+                label=label,
+                confidence=float(data.get("confidence", 0.0)),
+                playbook_ref=data.get("playbook_ref"),
+                prompt_version=PROMPT_VERSION,
+                model=self._model,
+                input_tokens=getattr(usage, "prompt_tokens", 0),
+                output_tokens=getattr(usage, "completion_tokens", 0),
+            )
+        except Exception as exc:
+            log.error("GroqLLM error: %s", exc)
+            return TipResponse(show=False, tip="", label="none", confidence=0.0, playbook_ref=None)
+
+    async def close(self) -> None:
+        pass
