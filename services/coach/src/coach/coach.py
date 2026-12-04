@@ -56,6 +56,7 @@ class Coach:
     ) -> TipResponse | None:
         """Process one final utterance.  Returns the tip if shown, else None."""
         trigger = self.trigger_engine.evaluate(result, role)
+        log.info("trigger role=%s fired=%s label=%s match=%r", role, trigger.fired, trigger.label, trigger.matched_text)
         if not trigger.fired:
             return None
 
@@ -82,10 +83,11 @@ class Coach:
         if not tip_resp.show or tip_resp.confidence < self.playbook.threshold:
             return None
 
-        # Word-count guard
+        # Word-count guard — truncate rather than suppress
         if tip_resp.word_count() > self.playbook.max_tip_words:
-            log.warning("tip exceeds max_tip_words (%d), suppressing", self.playbook.max_tip_words)
-            return None
+            words = tip_resp.tip.split()
+            tip_resp.tip = " ".join(words[: self.playbook.max_tip_words])
+            log.info("tip truncated to %d words", self.playbook.max_tip_words)
 
         # Dedup: drop if same content shown in last 120 s
         h = _tip_hash(tip_resp.tip)
