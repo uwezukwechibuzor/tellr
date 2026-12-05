@@ -5,11 +5,15 @@ against the STTProvider Protocol.
 
 Ref: Deepgram streaming WebSocket API — https://developers.deepgram.com/reference/streaming
      Python SDK v7 (Fern-generated): deepgram.listen.v1.connect()
+     Groq audio transcription — https://console.groq.com/docs/speech-text
 """
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
+import struct
+import wave
 from dataclasses import dataclass
 from typing import AsyncGenerator, Protocol, Sequence, runtime_checkable
 
@@ -152,6 +156,105 @@ class DeepgramSTT:
                         )
             finally:
                 feed_task.cancel()
+
+    async def close(self) -> None:
+        pass
+
+
+class GroqSTT:
+    """Groq Whisper batch-transcription STT (free tier).
+
+    Ref: https://console.groq.com/docs/speech-text
+    Buffers BUFFER_SECONDS of 16 kHz mono S16LE PCM into an in-memory WAV
+    and POSTs it to Groq's transcription endpoint.  Speaker diarization is
+    not available on Groq Whisper, so speaker is always set to 1 (CUSTOMER)
+    — the trigger engine only acts on customer speech anyway.
+    """
+
+    SAMPLE_RATE = 16000
+    CHANNELS = 1
+    SAMPLE_WIDTH = 2  # S16LE bytes per sample
+    BUFFER_SECONDS = 3.0
+    MIN_ENERGY_RMS = 50  # skip frames that are almost silent
+
+    def __init__(self, api_key: str, model: str = "whisper-large-v3-turbo") -> None:
+        self._api_key = api_key
+        self._model = model
+
+    @staticmethod
+    def _make_wav(pcm: bytes) -> bytes:
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(pcm)
+        return buf.getvalue()
+
+    @staticmethod
+    def _rms(pcm: bytes) -> float:
+        n = len(pcm) // 2
+        if n == 0:
+            return 0.0
+        samples = struct.unpack_from(f"<{n}h", pcm)
+        return (sum(s * s for s in samples) / n) ** 0.5
+
+    async def _transcribe_chunk(self, client: object, pcm: bytes, t_ms: int) -> STTResult | None:
+        if self._rms(pcm) < self.MIN_ENERGY_RMS:
+            return None
+        wav = self._make_wav(pcm)
+        duration_ms = int(len(pcm) / (self.SAMPLE_RATE * self.CHANNELS * self.SAMPLE_WIDTH) * 1000)
+        try:
+            result = await client.audio.transcriptions.create(  # type: ignore[attr-defined]
+                model=self._model,
+                file=("audio.wav", wav, "audio/wav"),
+                language="en",
+            )
+            text = (result.text or "").strip()
+            if not text:
+                return None
+            return STTResult(
+                text=text,
+                words=[],
+                speaker=1,
+                start_ms=t_ms,
+                end_ms=t_ms + duration_ms,
+                is_final=True,
+                speech_final=True,
+                confidence=1.0,
+            )
+        except Exception as exc:
+            log.warning("GroqSTT transcription error: %s", exc)
+            return None
+
+    async def transcribe(
+        self,
+        audio: AsyncGenerator[bytes, None],
+    ) -> AsyncGenerator[STTResult, None]:
+        from groq import AsyncGroq  # lazy import
+
+        client = AsyncGroq(api_key=self._api_key)
+        chunk_bytes = int(self.SAMPLE_RATE * self.CHANNELS * self.SAMPLE_WIDTH * self.BUFFER_SECONDS)
+        min_flush_bytes = int(self.SAMPLE_RATE * self.CHANNELS * self.SAMPLE_WIDTH * 0.5)
+        buffer = bytearray()
+        t_ms = 0
+
+        async for frame in audio:
+            buffer.extend(frame)
+            while len(buffer) >= chunk_bytes:
+                pcm = bytes(buffer[:chunk_bytes])
+                del buffer[:chunk_bytes]
+                result = await self._transcribe_chunk(client, pcm, t_ms)
+                dur = int(chunk_bytes / (self.SAMPLE_RATE * self.CHANNELS * self.SAMPLE_WIDTH) * 1000)
+                t_ms += dur
+                if result is not None:
+                    yield result
+
+        if len(buffer) >= min_flush_bytes:
+            pcm = bytes(buffer)
+            result = await self._transcribe_chunk(client, pcm, t_ms)
+            if result is not None:
+                yield result
 
     async def close(self) -> None:
         pass

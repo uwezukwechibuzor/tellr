@@ -1,3 +1,9 @@
 packages:
   - "apps/*"
   - "packages/contracts/gen"
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - "@swc/core"
+  - better-sqlite3

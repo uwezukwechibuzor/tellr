@@ -12,7 +12,7 @@
 import type { ExtensionMessage, PanelMessage, Tip, AuthState } from "./types.js";
 import { parseTipMessage } from "./types.js";
 
-const TIP_LIFETIME_MS = 8_000;
+const TIP_LIFETIME_MS = 15_000;
 const MAX_VISIBLE_TIPS = 3;
 const TARGET_SAMPLE_RATE = 16_000;
 
@@ -31,6 +31,7 @@ const captureStatus   = document.getElementById("capture-status")!;
 // ── WebSocket state ───────────────────────────────────────────────────────────
 
 let captureStream: MediaStream | null = null;
+let micStream: MediaStream | null = null;   // user's own mic (optional)
 let captureCtx: AudioContext | null = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let captureProcessor: any = null;
@@ -165,7 +166,21 @@ startCaptureBtn.addEventListener("click", () => {
   captureStatus.textContent = "Starting…";
   startCaptureBtn.textContent = "⏳ Starting…";
   startCaptureBtn.disabled = true;
-  sendToBackground({ type: "start_capture" });
+
+  // Request mic access from the user-gesture context (required by Chrome).
+  // This must happen here — getUserMedia is blocked in message listeners.
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then((stream) => {
+      micStream = stream;
+      captureStatus.textContent = "Mic ready, connecting…";
+    })
+    .catch((err) => {
+      console.warn("[Tellr] mic not available:", err.name, err.message);
+      captureStatus.textContent = "No mic — tab audio only";
+    })
+    .finally(() => {
+      sendToBackground({ type: "start_capture" });
+    });
 });
 
 function stopAllConnections(): void {
@@ -183,6 +198,10 @@ function stopAllConnections(): void {
   if (captureStream) {
     captureStream.getTracks().forEach((t) => t.stop());
     captureStream = null;
+  }
+  if (micStream) {
+    micStream.getTracks().forEach((t) => t.stop());
+    micStream = null;
   }
   if (captureWs) {
     captureWs.close();
@@ -225,8 +244,14 @@ function connectGatewayWs(gatewayWsUrl: string, callId: string): void {
   });
 
   tipsWs.addEventListener("message", (event: MessageEvent<string>) => {
+    console.log("[Tellr] gateway message received", event.data);
     const tip = parseTipMessage(event.data);
-    if (tip) showTip(tip);
+    if (tip) {
+      console.log("[Tellr] showing tip", tip.tip);
+      showTip(tip);
+    } else {
+      console.warn("[Tellr] parseTipMessage returned null for:", event.data);
+    }
   });
 }
 
@@ -282,7 +307,13 @@ async function startAudioCapture(streamId: string, callId: string, coachWsUrl: s
 
   const mixNode = captureCtx.createGain();
   mixNode.gain.value = 1.0;
+  // Tab audio — other participants on the call.
   captureCtx.createMediaStreamSource(captureStream).connect(mixNode);
+  // Mic audio — the rep's own voice (if permission was granted in the click handler).
+  if (micStream) {
+    captureCtx.createMediaStreamSource(micStream).connect(mixNode);
+    console.log("[Tellr] mic mixed into audio stream");
+  }
 
   const bufferSize = 4096;
   // eslint-disable-next-line @typescript-eslint/no-deprecated

@@ -18,7 +18,7 @@ export type ExtensionMessage =
   | { type: "connected"; call_id: string }
   | { type: "disconnected" }
   | { type: "error"; message: string }
-  | { type: "capture_ready"; streamId: string; callId: string; coachWsUrl: string }
+  | { type: "capture_ready"; streamId: string; callId: string; coachWsUrl: string; gatewayWsUrl: string; token: string }
   | { type: "capture_error"; message: string };
 
 /** Messages sent from side panel to background service worker. */

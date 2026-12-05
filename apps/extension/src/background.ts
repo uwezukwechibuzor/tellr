@@ -3,23 +3,15 @@
  *
  * Responsibilities:
  * - Open the side panel when the action button is clicked.
- * - Manage the WebSocket connection to services/gateway (tip fan-out).
- * - Handle tab audio capture: get a stream ID and create a call, then tell
- *   the side panel to open the coach audio WebSocket.
- * - Reconnect with exponential backoff on disconnect.
+ * - Handle tab audio capture: get a stream ID, create a call in the API,
+ *   then tell the side panel to open both the coach audio WS and the
+ *   gateway tip WS.  The side panel owns both WebSocket connections so
+ *   that Chrome's MV3 service-worker restrictions don't block them.
  */
 
-import { makeWsUrl, parseTipMessage, deriveApiUrl, deriveCoachWsUrl, type ExtensionMessage, type AuthState } from "./types.js";
+import { deriveApiUrl, deriveCoachWsUrl, makeWsUrl, type ExtensionMessage, type AuthState } from "./types.js";
 
-const RECONNECT_BASE_MS = 1_000;
-const RECONNECT_MAX_MS = 30_000;
-const RECONNECT_MULTIPLIER = 2;
-
-let ws: WebSocket | null = null;
-let reconnectDelay = RECONNECT_BASE_MS;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let currentAuth: AuthState | null = null;
-let lastStreamId = "0-0";
 
 // Open the side panel when the user clicks the extension action.
 chrome.action.onClicked.addListener((tab) => {
@@ -30,7 +22,7 @@ chrome.action.onClicked.addListener((tab) => {
 // Message router.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "ready") {
-    loadAuthAndConnect();
+    loadAuth().catch(console.error);
     sendResponse({ ok: true });
   }
   if (msg?.type === "feedback") {
@@ -50,74 +42,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true; // keep message channel open for async response
 });
 
-async function loadAuthAndConnect(): Promise<void> {
+async function loadAuth(): Promise<void> {
   const stored = await chrome.storage.local.get("auth");
-  if (!stored.auth) {
-    broadcast({ type: "disconnected" });
-    return;
+  if (stored.auth) {
+    currentAuth = stored.auth as AuthState;
   }
-  currentAuth = stored.auth as AuthState;
-  if (Date.now() > currentAuth.expires_at) {
-    broadcast({ type: "error", message: "Session expired — please sign in again." });
-    return;
-  }
-  // Don't auto-connect if no call_id — user must start a call first.
-  if (!currentAuth.call_id) {
-    broadcast({ type: "disconnected" });
-    return;
-  }
-  connect(currentAuth);
-}
-
-function connect(auth: AuthState): void {
-  if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
-    return;
-  }
-
-  const url = makeWsUrl(auth.gateway_url, auth.call_id, auth.token, lastStreamId);
-  ws = new WebSocket(url);
-
-  ws.addEventListener("open", () => {
-    reconnectDelay = RECONNECT_BASE_MS;
-    broadcast({ type: "connected", call_id: auth.call_id });
-  });
-
-  ws.addEventListener("message", (event: MessageEvent<string>) => {
-    const tip = parseTipMessage(event.data);
-    if (tip) {
-      lastStreamId = String(tip.published_at_ms) + "-0";
-      broadcast({ type: "tip", payload: tip });
-    }
-  });
-
-  ws.addEventListener("close", () => {
-    scheduleReconnect(auth);
-  });
-
-  ws.addEventListener("error", () => {
-    broadcast({ type: "error", message: "WebSocket error — reconnecting…" });
-  });
-}
-
-function disconnect(): void {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-  if (ws) {
-    ws.close();
-    ws = null;
-  }
-}
-
-function scheduleReconnect(auth: AuthState): void {
-  if (reconnectTimer) clearTimeout(reconnectTimer);
-  reconnectTimer = setTimeout(() => {
-    if (currentAuth && Date.now() <= currentAuth.expires_at && currentAuth.call_id) {
-      connect(auth);
-    }
-  }, reconnectDelay);
-  reconnectDelay = Math.min(reconnectDelay * RECONNECT_MULTIPLIER, RECONNECT_MAX_MS);
 }
 
 function broadcast(msg: ExtensionMessage): void {
@@ -154,36 +83,33 @@ async function handleStartCapture(): Promise<void> {
     });
   });
 
-  // Create a call in the API if we don't already have one.
-  let callId = currentAuth.call_id;
-  if (!callId) {
-    const apiBase = deriveApiUrl(currentAuth);
-    const resp = await fetch(`${apiBase}/api/v1/calls`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${currentAuth.token}`,
-      },
-      body: JSON.stringify({ meeting_url: tab.url ?? "tab://capture" }),
-    });
-    if (!resp.ok) {
-      const text = await resp.text().catch(() => resp.status.toString());
-      broadcast({ type: "capture_error", message: `Failed to create call: ${text}` });
-      return;
-    }
-    const data = (await resp.json()) as { id: string };
-    callId = data.id;
-    currentAuth.call_id = callId;
-    await chrome.storage.local.set({ auth: currentAuth });
+  // Always create a fresh call — never reuse a stale call_id from a previous session.
+  const apiBase = deriveApiUrl(currentAuth);
+  const resp = await fetch(`${apiBase}/api/v1/calls`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${currentAuth.token}`,
+    },
+    body: JSON.stringify({ meeting_url: tab.url ?? "tab://capture" }),
+  });
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => resp.status.toString());
+    broadcast({ type: "capture_error", message: `Failed to create call: ${text}` });
+    return;
   }
+  const data = (await resp.json()) as { id: string };
+  const callId = data.id;
+  currentAuth.call_id = callId;
+  await chrome.storage.local.set({ auth: currentAuth });
 
-  // Connect to the gateway WebSocket so the side panel receives tips.
-  connect(currentAuth);
-
-  // Build coach audio WebSocket URL and tell the side panel to start capture.
+  // Build URLs and tell the side panel to start both WebSocket connections.
+  // The side panel (an extension page) is not subject to the service-worker
+  // localhost WS restriction, so both WS connections live there.
   const coachBase = deriveCoachWsUrl(currentAuth);
   const coachWsUrl = `${coachBase}/ws/audio/${callId}`;
-  broadcast({ type: "capture_ready", streamId, callId, coachWsUrl });
+  const gatewayWsUrl = makeWsUrl(currentAuth.gateway_url, callId, currentAuth.token);
+  broadcast({ type: "capture_ready", streamId, callId, coachWsUrl, gatewayWsUrl, token: currentAuth.token });
 }
 
 async function handleStopCapture(): Promise<void> {
@@ -196,7 +122,6 @@ async function handleStopCapture(): Promise<void> {
     currentAuth.call_id = "";
     await chrome.storage.local.set({ auth: currentAuth });
   }
-  disconnect();
   broadcast({ type: "disconnected" });
 }
 

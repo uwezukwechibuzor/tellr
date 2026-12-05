@@ -92,7 +92,9 @@ async def test_inject(body: dict[str, Any]) -> dict[str, str]:
         start_ms=now_ms, end_ms=now_ms + len(text) * 60,
         is_final=True, speech_final=True, confidence=1.0,
     )
-    asyncio.create_task(call.on_utterance(result, now_ms))
+    # Add 15s to end_wall_ms so the stale-check (4s threshold) doesn't fire
+    # while the LLM is generating — this endpoint is dev-only.
+    asyncio.create_task(call.on_utterance(result, now_ms + 15_000))
     log.info("test_inject: fired %r on call %s", text, call_id)
     return {"status": "injected", "call_id": call_id, "text": text}
 

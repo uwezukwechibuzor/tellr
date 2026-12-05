@@ -63,7 +63,7 @@ class Coach:
         # Cooldown check
         now = self.clock.now()
         if now - self._last_tip_at < self.playbook.cooldown_s:
-            log.debug("cooldown active, suppressing tip")
+            log.info("cooldown active (%.0fs < %ds), suppressing tip", now - self._last_tip_at, self.playbook.cooldown_s)
             return None
 
         transcript_window = self.buffer.get_window(90.0)
@@ -76,7 +76,7 @@ class Coach:
         # Stale check
         fired_at_ms = int(self.clock.now() * 1000)
         if (fired_at_ms - utterance_end_wall_ms) > _STALE_THRESHOLD_MS:
-            log.debug("tip stale (%d ms), suppressing", fired_at_ms - utterance_end_wall_ms)
+            log.info("tip stale (%d ms > %d ms), suppressing", fired_at_ms - utterance_end_wall_ms, _STALE_THRESHOLD_MS)
             return None
 
         # Confidence threshold
@@ -95,7 +95,7 @@ class Coach:
         h = _tip_hash(tip_resp.tip)
         self._prune_hashes(now)
         if any(hsh == h for _, hsh in self._recent_hashes):
-            log.debug("duplicate tip suppressed")
+            log.info("duplicate tip suppressed (same content in last %ds)", _DEDUP_WINDOW_S)
             return None
 
         # Publish

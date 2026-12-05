@@ -53,7 +53,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: false,
+		// nhooyr.io/websocket matches OriginPatterns against the host portion only,
+		// so chrome-extension:// origins can't be matched by pattern.
+		// InsecureSkipVerify skips the check entirely — safe here because the
+		// gateway validates every token before sending any data, and in production
+		// a reverse proxy enforces origin policy at the edge.
+		InsecureSkipVerify: true,
 	})
 	if err != nil {
 		slog.Error("ws accept error", "err", err)
@@ -95,6 +100,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				slog.Info("ws client disconnected", "call_id", callID, "err", err)
 				return
 			}
+			slog.Info("tip sent to ws client", "call_id", callID, "entry_id", entry.ID)
 		}
 	}
 }
