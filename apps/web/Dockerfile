@@ -15,9 +15,11 @@ RUN pnpm --filter tellr-web build
 
 FROM node:22-alpine
 WORKDIR /app
-ENV NODE_ENV=production
+ENV NODE_ENV=production PORT=3100 HOSTNAME=0.0.0.0
+# pnpm monorepo standalone output nests server under the workspace path:
+# standalone/apps/web/server.js — not standalone/server.js
 COPY --from=builder /app/apps/web/.next/standalone ./
-COPY --from=builder /app/apps/web/.next/static ./.next/static
-COPY --from=builder /app/apps/web/public ./public
+COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder /app/apps/web/public ./apps/web/public
 EXPOSE 3100
-CMD ["node", "server.js"]
+CMD ["node", "apps/web/server.js"]
