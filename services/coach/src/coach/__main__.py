@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 def main() -> None:
     host = os.environ.get("COACH_HOST", "0.0.0.0")
     port = int(os.environ.get("COACH_PORT", "8000"))
-    reload = os.environ.get("ENV", "prod") == "dev"
+    reload = os.environ.get("COACH_RELOAD", "false").lower() == "true"
     log.info("starting coach service", extra={"host": host, "port": port})
     uvicorn.run(
         "coach.server:app",

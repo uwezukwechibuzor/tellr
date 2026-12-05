@@ -14,6 +14,29 @@ import (
 // MaxBodyBytes is the default maximum allowed request body size (1 MiB).
 const MaxBodyBytes int64 = 1 << 20
 
+// CORS adds permissive CORS headers for local dev, allowing Chrome extension
+// origins (chrome-extension://*) and localhost so the side panel and web
+// dashboard can reach the API.  Not used in production — a reverse proxy
+// handles CORS there.
+func CORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if strings.HasPrefix(origin, "chrome-extension://") ||
+			strings.HasPrefix(origin, "http://localhost") ||
+			strings.HasPrefix(origin, "http://127.0.0.1") {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // LimitBody rejects requests whose Content-Length exceeds maxBytes and wraps
 // the body with http.MaxBytesReader to enforce the limit on streaming reads.
 func LimitBody(maxBytes int64) func(http.Handler) http.Handler {

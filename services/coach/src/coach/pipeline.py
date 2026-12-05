@@ -57,15 +57,10 @@ class Pipeline:
         try:
             async for result in self._stt.transcribe(self._audio.stream()):
                 self._buffer.add(result)
-                log.debug(
-                    "utterance",
-                    extra={
-                        "call_id": ctx.call_id,
-                        "tenant_id": ctx.tenant_id,
-                        "speaker": result.speaker,
-                        "is_final": result.is_final,
-                        "text_len": len(result.text),
-                    },
+                log.info(
+                    "utterance speaker=%d final=%s: %s",
+                    result.speaker, result.is_final, result.text[:120],
+                    extra={"call_id": ctx.call_id},
                 )
                 if result.is_final and self._on_utterance is not None:
                     end_wall_ms = int(self._clock.now() * 1000)

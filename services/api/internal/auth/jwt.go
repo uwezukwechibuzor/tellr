@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	tokenTTL      = 15 * time.Minute
-	callTokenTTL  = 15 * time.Minute
+	tokenTTL      = 24 * time.Hour   // dev tokens last 24 h so the extension works without manual refresh
+	callTokenTTL  = 15 * time.Minute // call-scoped tokens remain short-lived
 	issuer        = "tellr-api"
 )
 

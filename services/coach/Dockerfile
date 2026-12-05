@@ -1,7 +1,8 @@
 FROM python:3.12-slim
 WORKDIR /app
 
-# Install uv
+# Install uv + wget (needed for Docker healthcheck)
+RUN apt-get update -qq && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir uv
 
 # Copy workspace files needed for install

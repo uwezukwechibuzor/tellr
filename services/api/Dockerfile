@@ -5,7 +5,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o api .
 
-FROM gcr.io/distroless/static-debian12
+FROM alpine:3.20
 WORKDIR /app
 COPY --from=builder /build/api .
 EXPOSE 8080
