@@ -1,201 +1,139 @@
-# FlowCRM Sales Playbook — Q1 2026
-**Company:** FlowCRM (B2B SaaS CRM for mid-market sales teams, 10–200 reps)
-**Use this file:** Copy the full content into the Tellr Playbooks page and activate it.
+# FlowCRM Master Sales Playbook — Q1 2026
+**Owner:** Revenue Operations & Sales Enablement  
+**Audience:** SDRs, Account Executives (AEs), Sales Managers  
+**Version:** 4.2 (Internal Onboarding & Reference Edition)  
 
 ---
 
-## About FlowCRM
+## 1. Company & Org Context
 
-FlowCRM is a CRM built specifically for mid-market B2B sales teams who have outgrown spreadsheets and find Salesforce too complex and expensive. We focus on pipeline visibility, deal coaching, and revenue forecasting — without the 6-month implementation.
+### Mission & Positioning
+FlowCRM is the operating system for mid-market B2B sales teams (10–200 reps) that have outgrown spreadsheets and Pipedrive, but refuse to spend $100k+ and six months implementing Salesforce. We deliver pipeline visibility, automated AI deal scoring, and accurate revenue forecasting in 24 hours.
 
-**Core differentiators:**
-- Deployed and running in 1 day (not 6 months like Salesforce)
-- Built-in AI deal scoring (no extra module to buy)
-- Flat per-seat pricing — no surprise add-ons
-- Dedicated onboarding manager for every account
+### Revenue Team Structure
+* **SDRs (Sales Development Reps):** Outbound prospecting and inbound lead qualification. Quota: 18 SQLs (Sales Qualified Leads) per month.
+* **Mid-Market AEs (10–50 seats):** Full-cycle closing for Starter and Growth tiers. Quota: $65,000 ARR per quarter.
+* **Commercial AEs (51–200 seats):** Full-cycle closing for Growth and Enterprise tiers. Quota: $120,000 ARR per quarter.
+* **Solutions Engineers (SEs):** Join calls for accounts >40 seats or custom API/SSO requirements.
+* **Customer Success Managers (CSMs):** Own onboarding (1-day setup) and renewals post-signature.
 
-**Ideal customer profile:**
-- B2B SaaS or professional services company
-- Sales team of 10–200 reps
-- Currently on HubSpot, Pipedrive, or spreadsheets
-- Experiencing pain: deals falling through the cracks, no pipeline visibility, manual forecasting
+### Territories & Lead Routing
+* **Inbound Leads:** Assigned round-robin via Chili Piper based on company headcount (<50 seats -> MM AE; 50+ seats -> Commercial AE). SLA: Must contact within 5 minutes.
+* **Outbound Accounts:** Named account lists assigned quarterly in CRM. Account ownership locks for 90 days after logged activity.
 
----
-
-## Pricing
-
-| Plan | Price | Best For |
-|---|---|---|
-| Starter | $49/seat/month | Teams of 10–25 reps |
-| Growth | $79/seat/month | Teams of 25–100 reps (most popular) |
-| Enterprise | Custom | 100+ reps, SSO, custom integrations |
-
-Annual contract = 20% discount. Month-to-month available on Starter only.
-Free 14-day trial, no credit card required.
-
-**Do not lead with price.** Always establish value first. If pressed, give the range: "We start at $49/seat — but let me understand your situation first so I can tell you what actually applies to you."
+### Compensation & Discount Escalation
+* **Base/Variable Split:** 50/50 OTE (On-Target Earnings).
+* **Commission Accelerators:** 1.25x commission rate once 100% of quarterly quota is hit; 1.5x above 125%.
+* **Discount Approval Matrix:**
+  * *Standard Annual Discount (20% off):* Pre-approved for all AEs.
+  * *10% Additional Discretionary Discount:* Requires Sales Manager approval in Slack (`#deal-desk`).
+  * *>30% Total Discount or Custom Payment Terms:* Requires VP of Sales + Finance sign-off.
 
 ---
 
-## Objection: Price ("too expensive", "that's a lot", "can't afford", "out of budget")
+## 2. Full Sales Methodology (MEDDPICC)
+Every opportunity in Stage 2 or higher must have all MEDDPICC fields populated in our CRM before forecasting.
 
-**Goal:** Redirect from cost to value. Never defend the price directly.
-
-**Step 1 — Acknowledge without caving:**
-> "I hear you — budget is always a real consideration. Can I ask what you're currently spending to manage your pipeline today?"
-
-**Step 2 — Quantify their current pain:**
-> "If your team has 20 reps and each one spends 3 hours a week on CRM admin, that's 60 hours a week — roughly $X in salary just keeping data clean. We typically eliminate 70% of that."
-
-**Step 3 — ROI anchor:**
-> "Our customers typically see a 15–25% increase in win rate within 90 days. At your average deal size, what does one extra closed deal per rep per quarter look like?"
-
-**Step 4 — Compare to alternatives:**
-> "Salesforce at the same feature level runs $150–300/seat plus implementation costs of $50–150k. We're a fraction of that with no implementation fee."
-
-**Never offer a discount on the first call.** If they push hard, say: "Let me check with my manager — we do have a pilot pricing option for teams that want to prove ROI before full rollout. Can I come back to you on that?"
+* **M — Metrics:** Quantifiable business impact (e.g., *"Save 3 hrs/rep/week on admin"* or *"Increase win rate by 18%"*).
+* **E — Economic Buyer (EB):** The person with budget authority (typically VP of Sales, CRO, or CFO). Must engage before Stage 4.
+* **D — Decision Criteria:** Technical, financial, and vendor requirements (e.g., SOC2 Type II, native Slack sync, <1 week rollout).
+* **D — Decision Process:** Exact steps from demo to signature (Security review -> Pilot -> Legal redlines -> Board/CFO sign-off).
+* **P — Paper Process:** Order form review, MSA redlines, vendor onboarding portal, and payment method (ACH vs. Credit Card).
+* **I — Identify Pain:** The specific operational failure costing them revenue today (e.g., *"Forecasts miss by 30% every quarter"*).
+* **C — Champion:** An internal advocate who sells FlowCRM when you aren't in the room.
+* **C — Competition:** Who else is in the deal (Salesforce, HubSpot, Pipedrive, or "Do Nothing").
 
 ---
 
-## Objection: Timing ("not now", "maybe next quarter", "bad timing", "revisit later")
+## 3. End-to-End Sales Process & Stage Gates
 
-**Goal:** Understand the real blocker. "Not now" usually means "I don't see enough value yet."
+| Stage | Name | Probability | Required Exit Criteria (Before Moving Forward) |
+| :--- | :--- | :--- | :--- |
+| **1** | **Discovery** | 10% | Completed 30-min discovery call; Pain & Metrics identified; Next meeting booked. |
+| **2** | **Technical Demo** | 25% | Tailored demo delivered to Champion; Decision Criteria documented; SE engaged (if >40 seats). |
+| **3** | **Trial / Validation** | 50% | 14-day sandbox trial launched with at least 3–5 client reps; Economic Buyer identified. |
+| **4** | **Proposal / Negotiation** | 75% | Pricing & Order Form sent; Economic Buyer attended live readout; Paper Process confirmed. |
+| **5** | **Closed Won** | 100% | Signed DocuSign received; Accounting notified; CS Handoff Form submitted. |
 
-**Step 1 — Probe for the real reason:**
-> "Totally understand. What would need to be true for this to be the right time?"
-
-**Step 2 — Quantify the cost of waiting:**
-> "If your team closes 2 fewer deals per month because of pipeline visibility gaps, that's roughly $X over the next quarter while you wait. What's the cost of doing nothing?"
-
-**Step 3 — Reduce friction with a low-commitment next step:**
-> "What if we started a 14-day trial with just your top 5 reps — no commitment, no contract? That way you have real data before the board meeting."
-
-**Step 4 — Lock a date:**
-> "Fair enough — when specifically should we reconnect? I want to make sure I have time blocked for you."
-
-Do not let "next quarter" close without a calendar date locked.
+### Customer Success Handoff Protocol
+Within **4 hours** of a deal moving to Closed Won, the AE must complete the `CS Handoff Tab` in CRM (recording key pain points, promised timeline, and technical stack) and introduce the dedicated Onboarding Manager via email within 24 hours.
 
 ---
 
-## Objection: Competitor Mentions
+## 4. Discovery & Live Call Execution
 
-### Salesforce
-> "Salesforce is the gold standard for enterprise — if you have a 500-person sales org and a dedicated Salesforce admin, it's a great fit. For teams your size, our customers tell us they were spending more time maintaining Salesforce than selling. What's your current admin situation?"
+### Discovery Rules (First 10 Minutes)
+Never show slides or product UI before asking at least three diagnostic questions:
+1. *"Walk me through how your team manages your pipeline today—what does a typical Monday pipeline review look like?"*
+2. *"When a deal slips out of the quarter, how early do you usually see it coming?"*
+3. *"How many hours a week are your reps spending manually logging notes instead of selling?"*
+4. *"What triggered you to look at changing CRMs right now rather than six months from now?"*
 
-Key differentiators vs. Salesforce:
-- No implementation cost ($0 vs. $50–150k)
-- Up and running in 1 day vs. 3–6 months
-- 70% lower total cost of ownership at 10–100 seats
-- Our onboarding NPS is 72 vs. industry average of 31
+### Pricing & Packaging Reference
 
-### HubSpot
-> "HubSpot CRM is great for inbound marketing-led teams. If your sales motion is more outbound or complex B2B, our customers find HubSpot's pipeline management and forecasting too limited. What does your sales motion look like?"
+| Plan | Annual Price | Monthly Price | Target Segment & Inclusions |
+| :--- | :--- | :--- | :--- |
+| **Starter** | $49/seat/mo | $61/seat/mo | 10–25 reps. Core pipeline, email sync, basic reporting. |
+| **Growth** | $79/seat/mo | N/A (Annual only) | 25–100 reps. **Most Popular.** Adds AI Deal Scoring, forecasting, Slack alerts. |
+| **Enterprise** | Custom | N/A (Annual only) | 100+ reps. Adds SSO/SAML, custom API limits, dedicated TAM, SLA guarantees. |
 
-Key differentiators vs. HubSpot:
-- Purpose-built for B2B pipeline management (not bolted onto a marketing tool)
-- Superior forecasting accuracy (AI deal scoring)
-- No revenue-based pricing surprises as you grow
-- Better fit for teams with complex multi-stakeholder deals
+*Rule:* Anchor on ROI before sharing numbers. Never offer a discount on the first call.
 
-### Pipedrive
-> "Pipedrive is excellent for small teams getting started. As teams scale past 20 reps, our customers hit the ceiling on reporting, forecasting, and automation. Where are you feeling friction in Pipedrive today?"
-
-Key differentiators vs. Pipedrive:
-- Enterprise-grade forecasting vs. basic pipeline view
-- Native AI deal scoring (Pipedrive requires third-party add-ons)
-- Better manager visibility and rep coaching tools
-- Scales to 200 seats without breaking workflows
-
----
-
-## Pricing Question ("how much", "what does it cost", "what's the price", "pricing plans")
-
-**Never just quote a number.** The price means nothing without context.
-
-**Script:**
-> "Great question — pricing depends on team size and which features matter most to you. We start at $49/seat. Before I give you a specific number, can I ask: how many reps are on your team, and what's your current CRM situation?"
-
-After they answer:
-> "For a team your size, you're probably looking at Growth plan — $79/seat, so roughly $X/month. That includes everything: AI deal scoring, forecasting, integrations, and a dedicated onboarding manager. Want me to run a quick ROI model so we can see what that looks like against your current setup?"
+### Competitive Battlecards & Objection Scripts
+* **Objection: "Too expensive / Out of budget"**
+  * *Pivot:* Acknowledge budget, then quantify admin waste. *"If 20 reps spend 3 hours/week on CRM hygiene, that's 60 hours/week of paid selling time lost. Eliminating 70% of that pays for Growth tier twice over. What's your current spend per seat?"*
+* **Objection: "Revisit next quarter"**
+  * *Pivot:* Uncover hidden risk and offer a zero-friction trial. *"If forecasting gaps cost you two slipped deals this quarter, waiting costs far more than the license. Let's run a free 14-day trial with 5 reps so you have hard ROI data before next quarter starts."*
+* **Vs. Salesforce:** Emphasize **Speed & TCO**. $0 implementation vs. $50k–$150k; 1-day setup vs. 6 months; no full-time admin required.
+* **Vs. HubSpot:** Emphasize **Outbound & Forecasting Depth**. Purpose-built for complex multi-stakeholder B2B deals without tier-upgrade price traps.
+* **Vs. Pipedrive:** Emphasize **Scale & AI**. Native AI deal scoring and executive roll-up forecasting without needing third-party plugins.
 
 ---
 
-## Buying Signal ("sounds good", "I'm interested", "when can we start", "how do we sign")
+## 5. Tech Stack & CRM Hygiene Rules
 
-**When a prospect shows strong interest — move fast. Do not let it cool.**
+### Required Sales Stack
+* **CRM:** FlowCRM (Internal Dogfooding Instance) — Source of truth for all pipeline data.
+* **Call Recording:** Tellr — Auto-joins all Zoom/Google Meet calls; live playbooks enabled.
+* **Outreach:** Apollo.io — Cold email sequences and LinkedIn task automation.
+* **Contracting:** DocuSign + PandaDoc — Order forms and MSA redlines.
 
-> "I love hearing that. Let me pull up the trial link right now — you can be in the system before our call ends. What email should I use for your account?"
-
-If they're ready to sign:
-> "I can have an order form over to you within the hour. Our standard contract is annual, but we can do month-to-month if that's easier to get approved. Who else needs to sign off on your end?"
-
-Lock the next step before hanging up:
-> "Let's block 30 minutes for a kickoff call with your onboarding manager. What does your calendar look like Thursday?"
-
----
-
-## Confusion / Unclear Questions ("I don't understand", "can you explain", "what do you mean")
-
-**When a prospect is confused — slow down. Confusion kills deals.**
-
-> "My fault — let me step back and explain that more clearly."
-
-Use the analogy: "Think of FlowCRM like a GPS for your sales team. Right now your reps probably know where they're going but have no visibility into which route is fastest or where they might get stuck. We give managers and reps a real-time view of every deal so nothing falls through the cracks."
-
-Always end with: "Does that make more sense? What part would be helpful to dig into?"
+### Non-Negotiable Hygiene Standards
+1. **No Next Step = Dead Deal:** Every open opportunity in Stages 1–4 must have a scheduled calendar event in the `Next Step Date` field. Deals without a future date are automatically flagged red in Friday pipeline reviews.
+2. **Same-Day Logging:** Call summaries and updated MEDDPICC notes must be synced from Tellr within 2 hours of call completion.
+3. **Forecast Categories:**
+   * *Commit:* Signed order form in hand or verbal commit from EB with Paper Process scheduled this month.
+   * *Best Case:* Trial successful, EB engaged, closing this quarter if legal finishes on schedule.
+   * *Pipeline:* Active evaluation, closing next quarter or later.
+4. **Friday Forecast Lock:** All deal amounts, close dates, and forecast categories must be updated every Friday by **2:00 PM EST** ahead of the Monday executive forecast roll-up.
 
 ---
 
-## Discovery Questions (use in first 10 minutes)
+## 6. Collateral, Proof & Templates
 
-Ask at least 3 of these before demoing anything:
+### Sales Enablement Asset Library
+* **Case Study — SaaS (45 Reps):** *[AcmeCloud Migration]* — Cut Salesforce admin time by 72% and boosted win rates by 21% in 90 days. (`drive.flowcrm.internal/cs-acme`)
+* **Case Study — FinTech (110 Reps):** *[LedgerPay Rollout]* — Deployed across 3 global offices in 36 hours; forecast accuracy improved from 64% to 91%. (`drive.flowcrm.internal/cs-ledger`)
+* **Interactive ROI Calculator:** Live Google Sheet model to calculate admin hours saved + win-rate lift during Stage 2 calls. (`sheets.flowcrm.internal/roi-model`)
+* **Trust & Security Portal:** Downloadable SOC2 Type II report, GDPR DPA, and penetration test summaries. (`https://flowcrm.com`)
 
-1. "Walk me through how your team manages your pipeline today — what does a typical week look like?"
-2. "What's your biggest frustration with your current CRM setup?"
-3. "When a deal falls through, how do you find out? Is there a process?"
-4. "How does your manager know which deals are at risk right now?"
-5. "If you could wave a magic wand and fix one thing about how your team sells, what would it be?"
-6. "What made you start looking at alternatives now?"
-7. "Who else is involved in this decision?"
+### Standard Follow-Up Email Template (Post-Discovery)
 
-**Never demo before discovery.** If they push for a demo immediately, say: "Absolutely — I want to make sure I show you the parts most relevant to your situation. Can I ask two quick questions first?"
-
----
-
-## Common Mistakes to Avoid
-
-- **Dumping features:** Lead with outcomes, not features. "Teams close 25% more deals" beats "we have 47 integrations."
-- **Discounting too early:** A discount given before they ask signals the price was inflated. It erodes trust.
-- **Skipping discovery:** Jumping to a demo without understanding their situation means you'll demo the wrong things.
-- **Letting "next quarter" float:** Always lock a specific date. "Q2" is not a date.
-- **Competing on price with Salesforce:** Never try to win a Salesforce deal on price alone — win on simplicity and speed-to-value.
-
----
-
-## Proof Points and Case Studies
-
-**Acme Logistics (Growth plan, 45 reps):**
-- Before: 3 hours/rep/week on CRM admin, pipeline reviews took 2 hours each
-- After: 45 minutes/rep/week, pipeline reviews down to 20 minutes
-- Result: Win rate improved from 18% to 24% in 60 days
-
-**BrightPath Consulting (Growth plan, 28 reps):**
-- Was on HubSpot, frustrated with forecasting accuracy
-- Forecast accuracy improved from 61% to 89% in first quarter
-- Saved $3,200/month vs. HubSpot equivalent feature tier
-
-**NovaSales (Starter, 12 reps):**
-- Was on spreadsheets, losing track of follow-ups
-- Closed 3 deals in first month that would have been lost to follow-up failure
-- ROI paid for annual contract in week 2
-
----
-
-## Escalation Path
-
-If a prospect is about to churn from trial or objects strongly to price:
-1. Offer a 1:1 with our Head of Sales (positions it as special treatment)
-2. Propose a 30-day pilot at 50% of full price (approval required from manager)
-3. Offer a co-success plan: we commit to specific outcomes in 90 days or we refund
-
-Do not escalate to discounts before exhausting value-based responses.
+> **Subject:** FlowCRM x [Company Name] — Recap & [Date] Demo
+>
+> Hi [First Name],
+>
+> Thanks for walking me through how your [Number]-person sales team currently manages pipeline in [Current Tool].
+>
+> **What I heard today:**
+> * Reps are losing ~[X] hours/week manually updating deal stages.
+> * Leadership lacks real-time visibility into which Q2 deals are genuinely at risk.
+> * Goal is to have a cleaner forecasting process live before [Target Date] without hiring a dedicated CRM admin.
+>
+> **Next Steps:**  
+> On **[Day, Date at Time]**, I'll show you how FlowCRM's AI Deal Scoring flags at-risk deals automatically and how teams your size go live in 24 hours.
+>
+> Ahead of that, here is a 2-minute overview of how [Similar Customer] made the switch: [Link].
+>
+> Best,  
+> [Rep Name]
