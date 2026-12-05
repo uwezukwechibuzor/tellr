@@ -86,7 +86,9 @@ func CreateCall(cfg *config.Config, pool *pgxpool.Pool) http.HandlerFunc {
 		audioWSURL := fmt.Sprintf("%s/ws/audio/%s", coachWS, callID)
 
 		// Pre-register with coach so pipeline starts faster.
-		_ = registerCallWithCoach(ctx, cfg.CoachInternalURL, callID, claims.TenantID, "")
+		// Include the active playbook so the LLM gets company-specific context.
+		playbookContent, playbookVersion := GetActivePlaybook(pool, claims.TenantID)
+		_ = registerCallWithCoach(ctx, cfg.CoachInternalURL, callID, claims.TenantID, "", playbookContent, playbookVersion)
 
 		botID := ""
 		state := "pending"
@@ -121,7 +123,7 @@ func CreateCall(cfg *config.Config, pool *pgxpool.Pool) http.HandlerFunc {
 				botID, callID,
 			)
 			_ = tx2.Commit(ctx)
-			_ = registerCallWithCoach(ctx, cfg.CoachInternalURL, callID, claims.TenantID, botID)
+			_ = registerCallWithCoach(ctx, cfg.CoachInternalURL, callID, claims.TenantID, botID, playbookContent, playbookVersion)
 		} else {
 			slog.Warn("RECALL_API_KEY not set — bot not dispatched")
 		}
@@ -218,8 +220,13 @@ func StopCall(cfg *config.Config, pool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-func registerCallWithCoach(ctx context.Context, coachURL, callID, tenantID, botID string) error {
-	body, _ := json.Marshal(map[string]string{"tenant_id": tenantID, "bot_id": botID})
+func registerCallWithCoach(ctx context.Context, coachURL, callID, tenantID, botID, playbookContent, playbookVersion string) error {
+	body, _ := json.Marshal(map[string]string{
+		"tenant_id":        tenantID,
+		"bot_id":           botID,
+		"playbook_content": playbookContent,
+		"playbook_version": playbookVersion,
+	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		fmt.Sprintf("%s/calls/%s/start", coachURL, callID),
 		bytes.NewReader(body),

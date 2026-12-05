@@ -53,11 +53,18 @@ export default function Dashboard() {
         <h1 style={{ fontSize: 28, fontWeight: 700, color: "#f1f5f9" }}>
           <span style={{ color: "#60a5fa" }}>Tellr</span> Dashboard
         </h1>
-        <Link href="/calls/new"
-          style={{ background: "#2563eb", color: "#fff", padding: "10px 20px",
-                   borderRadius: 8, fontWeight: 600, fontSize: 15 }}>
-          + Start Call
-        </Link>
+        <div style={{ display: "flex", gap: 10 }}>
+          <Link href="/playbooks"
+            style={{ background: "#1e293b", color: "#94a3b8", padding: "10px 18px",
+                     borderRadius: 8, fontWeight: 600, fontSize: 14, border: "1px solid #334155" }}>
+            Playbooks
+          </Link>
+          <Link href="/calls/new"
+            style={{ background: "#2563eb", color: "#fff", padding: "10px 20px",
+                     borderRadius: 8, fontWeight: 600, fontSize: 15 }}>
+            + Start Call
+          </Link>
+        </div>
       </div>
 
       <TokenSetup onSave={loadCalls} />

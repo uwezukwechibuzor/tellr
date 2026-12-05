@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
+	nats "github.com/nats-io/nats.go"
 	"github.com/tellr-ai/tellr/api/internal/auth"
 	"github.com/tellr-ai/tellr/api/internal/config"
 	"github.com/tellr-ai/tellr/api/internal/db"
@@ -53,11 +54,21 @@ func main() {
 	}
 	defer pool.Close()
 
+	// NATS — optional; playbook embedding still works via DB even without NATS.
+	var nc *nats.Conn
+	if nc2, err := nats.Connect(cfg.NATSUrl); err != nil {
+		slog.Warn("NATS not reachable — playbook embed events disabled", "url", cfg.NATSUrl)
+	} else {
+		nc = nc2
+		defer nc.Close()
+	}
+
 	authSvc := auth.NewService(cfg.JWTSecret)
 
 	r := chi.NewRouter()
 	r.Use(chimw.Recoverer)
 	r.Use(middleware.RequestLogger)
+	r.Use(middleware.CORS)
 
 	r.Get("/health", handler.Health)
 
@@ -78,6 +89,14 @@ func main() {
 		r.Post("/api/v1/calls", handler.CreateCall(cfg, pool))
 		r.Get("/api/v1/calls", handler.ListCalls(pool))
 		r.Post("/api/v1/calls/{callID}/stop", handler.StopCall(cfg, pool))
+
+		// Playbooks
+		r.Get("/api/v1/playbooks", handler.ListPlaybooks(pool))
+		r.Post("/api/v1/playbooks", handler.CreatePlaybook(pool, nc))
+		r.Get("/api/v1/playbooks/{id}", handler.GetPlaybook(pool))
+		r.Put("/api/v1/playbooks/{id}", handler.UpdatePlaybook(pool, nc))
+		r.Delete("/api/v1/playbooks/{id}", handler.DeletePlaybook(pool))
+		r.Post("/api/v1/playbooks/{id}/activate", handler.ActivatePlaybook(pool))
 	})
 
 	srv := &http.Server{

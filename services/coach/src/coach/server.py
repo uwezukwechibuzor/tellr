@@ -35,6 +35,8 @@ class ActiveCall:
     call_id: str
     tenant_id: str
     bot_id: str
+    playbook_content: str = ""   # raw markdown from the tenant's uploaded playbook
+    playbook_version: str = "default"
     audio: Any = field(default=None)        # QueueAudioSource
     task: asyncio.Task | None = field(default=None)  # pipeline task
     on_utterance: Any = field(default=None)  # async callback(STTResult, end_wall_ms)
@@ -112,11 +114,22 @@ async def start_call(call_id: str, body: dict[str, Any]) -> dict[str, str]:
     """Pre-register a call so the WS handler knows tenant/bot context."""
     tenant_id = body.get("tenant_id", "default")
     bot_id = body.get("bot_id", "")
+    playbook_content = body.get("playbook_content", "")
+    playbook_version = body.get("playbook_version", "default")
     async with _lock:
         if call_id in _active:
             return {"status": "already_running"}
-        _active[call_id] = ActiveCall(call_id=call_id, tenant_id=tenant_id, bot_id=bot_id)
-    log.info("call registered", extra={"call_id": call_id, "tenant_id": tenant_id})
+        _active[call_id] = ActiveCall(
+            call_id=call_id,
+            tenant_id=tenant_id,
+            bot_id=bot_id,
+            playbook_content=playbook_content,
+            playbook_version=playbook_version,
+        )
+    log.info(
+        "call registered",
+        extra={"call_id": call_id, "tenant_id": tenant_id, "has_playbook": bool(playbook_content)},
+    )
     return {"status": "registered", "call_id": call_id}
 
 
@@ -205,6 +218,10 @@ async def _start_pipeline(call: ActiveCall) -> tuple[Any, asyncio.Task]:
     audio = QueueAudioSource()
     clock = RealClock()
     playbook = Playbook.default(call.tenant_id)
+    if call.playbook_content:
+        playbook.system_prompt_extra = call.playbook_content
+        playbook.version = call.playbook_version
+        log.info("playbook loaded from DB (version=%s, %d chars)", call.playbook_version, len(call.playbook_content))
     buf = TranscriptBuffer()
     engine = TriggerEngine(playbook)
 

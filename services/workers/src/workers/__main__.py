@@ -37,7 +37,7 @@ async def run() -> None:
     consumer = WorkerConsumer(jobs=[
         ScorecardJob(),
         SummaryJob(llm=summary_llm),
-        EmbeddingsJob(embedding_fn=ConstantEmbeddingFn(), store=NullEmbeddingStore()),
+        EmbeddingsJob(embed_fn=ConstantEmbeddingFn(), store=NullEmbeddingStore()),
     ])
 
     async def message_handler(msg: nats.aio.msg.Msg) -> None:
@@ -66,6 +66,22 @@ async def run() -> None:
     sub = await nc.subscribe("calls.ended", cb=message_handler)
     log.info("subscribed to calls.ended")
 
+    async def playbook_handler(msg: nats.aio.msg.Msg) -> None:
+        try:
+            from workers.jobs.playbook_embedder import PlaybookUpdatedEvent, run_playbook_embed
+            data = json.loads(msg.data.decode())
+            event = PlaybookUpdatedEvent(
+                playbook_id=data["playbook_id"],
+                tenant_id=data["tenant_id"],
+                content=data["content"],
+            )
+            await run_playbook_embed(event)
+        except Exception:
+            log.exception("playbook_handler error")
+
+    playbook_sub = await nc.subscribe("playbooks.updated", cb=playbook_handler)
+    log.info("subscribed to playbooks.updated")
+
     stop = asyncio.Event()
 
     def _signal_handler() -> None:
@@ -78,6 +94,7 @@ async def run() -> None:
 
     await stop.wait()
     await sub.unsubscribe()
+    await playbook_sub.unsubscribe()
     await nc.drain()
     log.info("workers shutdown complete")
 

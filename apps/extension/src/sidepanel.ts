@@ -12,7 +12,8 @@
 import type { ExtensionMessage, PanelMessage, Tip, AuthState } from "./types.js";
 import { parseTipMessage } from "./types.js";
 
-const TIP_LIFETIME_MS = 15_000;
+// Tips stay until dismissed manually (thumbs up/down) or pushed out by MAX_VISIBLE_TIPS.
+// Auto-dismiss removed — a tip disappearing mid-call is worse than it staying too long.
 const MAX_VISIBLE_TIPS = 3;
 const TARGET_SAMPLE_RATE = 16_000;
 
@@ -109,9 +110,6 @@ function showTip(tip: Tip): void {
   }
   const card = createTipElement(tip);
   container.prepend(card);
-  setTimeout(() => {
-    if (card.isConnected) dismissCard(card);
-  }, TIP_LIFETIME_MS);
 }
 
 // ── Messaging ─────────────────────────────────────────────────────────────────
