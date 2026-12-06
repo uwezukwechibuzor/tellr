@@ -3,6 +3,12 @@
 **Audience:** SDRs, Account Executives (AEs), Sales Managers  
 **Version:** 4.2 (Internal Onboarding & Reference Edition)  
 
+> **Tellr chunking note:** This file uses `##` and `###` headings to mark section boundaries.
+> Tellr's markdown-aware chunker splits on those headings first — each section becomes its own
+> chunk. Sections longer than 150 words are sub-chunked with a 30-word overlap, and every
+> sub-chunk is prefixed with its heading so the LLM always knows which section it came from.
+> Keep each section focused on one topic to get the most precise coaching tips.
+
 ---
 
 ## 1. Company & Org Context
