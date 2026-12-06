@@ -1,9 +1,9 @@
-"""Unit tests for parse_playbook_rules — markdown → PlaybookRule extraction."""
+"""Unit tests for parse_playbook_rules and extract_relevant_sections."""
 from __future__ import annotations
 
 import pytest
 
-from coach.playbook import Playbook, parse_playbook_rules
+from coach.playbook import Playbook, extract_relevant_sections, parse_playbook_rules
 
 
 _FLOWCRM_SNIPPET = """
@@ -160,3 +160,55 @@ class TestMergeWithDefaults:
         tr = engine.evaluate(result, SpeakerRole.CUSTOMER)
         # Salesforce/HubSpot not in _COMPETITOR_ONLY, so no competitor trigger
         assert not tr.fired or tr.label != "competitor"
+
+
+_MULTI_SECTION_PLAYBOOK = """
+## 1. Company Context
+FlowCRM delivers pipeline visibility in 24 hours.
+AcmeCloud went live with 45 reps in 1 day.
+
+## 2. Pricing & Packaging
+Starter: $49/seat/month. Growth: $79/seat/month (most popular).
+Never offer a discount on the first call.
+
+## 3. Competitive Battlecards
+* **Vs. Salesforce:** $0 implementation vs. $50k–$150k.
+* **Vs. HubSpot:** Purpose-built for complex B2B deals.
+
+## 4. Closing & Onboarding Handoff
+Within 4 hours of Closed Won, complete the CS Handoff Tab.
+Reference AcmeCloud case study for setup time proof.
+Trial: 14-day sandbox with 5 reps to generate ROI data.
+"""
+
+
+class TestExtractRelevantSections:
+    def test_buying_signal_returns_closing_section(self) -> None:
+        result = extract_relevant_sections(_MULTI_SECTION_PLAYBOOK, "buying_signal")
+        assert "Handoff" in result or "AcmeCloud" in result or "24 hour" in result
+
+    def test_competitor_returns_battlecard_section(self) -> None:
+        result = extract_relevant_sections(_MULTI_SECTION_PLAYBOOK, "competitor")
+        assert "Salesforce" in result or "HubSpot" in result
+
+    def test_pricing_question_returns_pricing_section(self) -> None:
+        result = extract_relevant_sections(_MULTI_SECTION_PLAYBOOK, "pricing_question")
+        assert "$49" in result or "Growth" in result or "Starter" in result
+
+    def test_does_not_return_full_playbook_when_match_found(self) -> None:
+        full_len = len(_MULTI_SECTION_PLAYBOOK)
+        result = extract_relevant_sections(_MULTI_SECTION_PLAYBOOK, "competitor")
+        # Should be significantly shorter than the full playbook
+        assert len(result) < full_len
+
+    def test_falls_back_to_full_content_when_no_match(self) -> None:
+        result = extract_relevant_sections(_MULTI_SECTION_PLAYBOOK, "none")
+        assert result == _MULTI_SECTION_PLAYBOOK
+
+    def test_empty_content_returns_empty(self) -> None:
+        assert extract_relevant_sections("", "buying_signal") == ""
+
+    def test_plain_prose_no_headings_returns_full_content(self) -> None:
+        prose = "This is a simple playbook with no headings."
+        result = extract_relevant_sections(prose, "competitor")
+        assert result == prose

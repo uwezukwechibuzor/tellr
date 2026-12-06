@@ -1,4 +1,4 @@
-"""Tenant playbook — rules, thresholds, and config loaded at call start."""
+"""Tenant playbook -- rules, thresholds, and config loaded at call start."""
 from __future__ import annotations
 
 import re
@@ -15,10 +15,39 @@ LABELS = frozenset({
 })
 
 # Parsing patterns for uploaded markdown playbooks
-_VS_RE = re.compile(r'\*\*[Vv]s\.?\s+([A-Za-z][A-Za-z0-9 .]{0,30}?)\s*[\*:]', re.MULTILINE)
-_OBJECTION_RE = re.compile(
-    r'\*\*[Oo]bjection:\s*[“‘"\']?([^”’\n\*"\']{3,80})[”’"\']?\*\*'
+_VS_RE = re.compile(
+    r"\*\*[Vv]s\.?\s+([A-Za-z][A-Za-z0-9 .]{0,30}?)\s*[\*:]",
+    re.MULTILINE,
 )
+_OBJECTION_RE = re.compile(
+    r"\*\*[Oo]bjection:\s*[\"']?([^\"'\n\*]{3,80})[\"']?\*\*"
+)
+
+# Keywords used to score which markdown sections are relevant to each trigger label
+_LABEL_KEYWORDS: dict[str, list[str]] = {
+    "buying_signal": [
+        "close", "start", "sign", "setup", "onboard", "case study", "trial",
+        "win", "handoff", "go-live", "24 hour", "deploy", "proof", "collateral",
+    ],
+    "competitor": [
+        "vs.", "battlecard", "competitor", "compet", "salesforce", "hubspot",
+        "pipedrive", "zoho", "workday", "dynamics",
+    ],
+    "objection_price": [
+        "objection", "expens", "budget", "roi", "cost", "pricing", "value",
+        "afford", "invest",
+    ],
+    "objection_timing": [
+        "objection", "timing", "quarter", "revisit", "trial", "wait", "delay",
+        "not now", "urgency",
+    ],
+    "pricing_question": [
+        "pricing", "price", "plan", "starter", "growth", "enterprise", "seat",
+        "cost", "packaging",
+    ],
+    "confusion": ["explain", "overview", "how it work", "feature", "capability"],
+    "none": [],
+}
 
 _PRICE_SIGNALS = ("expens", "budget", "cost", "afford", "price", "fee")
 _TIMING_SIGNALS = ("quarter", "revisit", "timing", "not now", "not the right time", "later", "wait")
@@ -58,7 +87,7 @@ class PlaybookRule:
 
 @dataclass
 class Playbook:
-    """Tenant playbook — loaded once at call start and kept in memory."""
+    """Tenant playbook -- loaded once at call start and kept in memory."""
 
     tenant_id: str
     version: str = "default"
@@ -134,8 +163,8 @@ def parse_playbook_rules(content: str) -> list[PlaybookRule]:
     """Extract trigger rules from uploaded markdown playbook content.
 
     Scans for two patterns:
-    - ``**Vs. CompanyName:**`` → competitor rule with those names
-    - ``**Objection: "phrase"**`` → price or timing objection rule
+    - **Vs. CompanyName:** -- competitor rule with those names
+    - **Objection: "phrase"** -- price or timing objection rule
 
     Returns only the rules found; the caller merges these with Playbook.default()
     rules, replacing any rules whose label is covered by the parsed set.
@@ -167,7 +196,7 @@ def parse_playbook_rules(content: str) -> list[PlaybookRule]:
         phrase = m.group(1).strip().lower()
 
         if any(sig in phrase for sig in _PRICE_SIGNALS):
-            for token in re.split(r'[\s/,]+', phrase):
+            for token in re.split(r"[\s/,]+", phrase):
                 tok = token.strip("\"'")
                 if any(sig in tok for sig in _PRICE_SIGNALS) and tok not in price_kws:
                     price_kws.append(tok)
@@ -201,3 +230,45 @@ def parse_playbook_rules(content: str) -> list[PlaybookRule]:
         ))
 
     return rules
+
+
+def extract_relevant_sections(content: str, label: str, max_sections: int = 3) -> str:
+    """Return the markdown sections most relevant to a trigger label.
+
+    Splits the playbook on ## / ### headings, scores each section against
+    label-specific keywords, and returns the top max_sections sections
+    joined together.  Falls back to the full content if nothing scores.
+    """
+    if not content:
+        return content
+
+    # Split on ## or ### headings, keeping the heading with its body.
+    # re.split with a capturing group interleaves: ['preamble', '## ', 'body', '## ', 'body', ...]
+    raw = re.split(r"(?m)^(#{2,3} )", content)
+    sections: list[str] = []
+    i = 0
+    if raw and not raw[0].startswith("#"):
+        preamble = raw[0].strip()
+        if preamble:
+            sections.append(preamble)
+        i = 1
+    while i < len(raw) - 1:
+        sections.append(raw[i] + raw[i + 1])
+        i += 2
+
+    if not sections:
+        return content
+
+    keywords = _LABEL_KEYWORDS.get(label, [])
+
+    def _score(section: str) -> int:
+        lower = section.lower()
+        return sum(1 for kw in keywords if kw in lower)
+
+    scored = sorted(sections, key=_score, reverse=True)
+    top = [s for s in scored[:max_sections] if _score(s) > 0]
+
+    if not top:
+        return content
+
+    return "\n\n---\n\n".join(top)

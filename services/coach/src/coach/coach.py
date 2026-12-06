@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from coach.clock import Clock, RealClock
 from coach.llm import LLMProvider, TipResponse
-from coach.playbook import Playbook
+from coach.playbook import Playbook, extract_relevant_sections
 from coach.publisher import NullPublisher, Publisher
 from coach.stt import STTResult
 from coach.transcript import TranscriptBuffer
@@ -120,12 +120,19 @@ class Coach:
         return tip_resp
 
     def _playbook_snippet(self, rule_id: str | None) -> str:
-        if not rule_id:
-            return self.playbook.system_prompt_extra
-        for rule in self.playbook.rules:
-            if rule.rule_id == rule_id:
-                return f"Rule: {rule.rule_id} ({rule.label})\n{self.playbook.system_prompt_extra}"
-        return self.playbook.system_prompt_extra
+        label = "none"
+        rule_header = ""
+        if rule_id:
+            for rule in self.playbook.rules:
+                if rule.rule_id == rule_id:
+                    label = rule.label
+                    rule_header = f"Rule: {rule.rule_id} ({rule.label})\n"
+                    break
+
+        relevant = extract_relevant_sections(
+            self.playbook.system_prompt_extra, label
+        )
+        return rule_header + relevant
 
     def _prune_hashes(self, now: float) -> None:
         cutoff = now - _DEDUP_WINDOW_S
