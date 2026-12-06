@@ -1,0 +1,162 @@
+"""Unit tests for parse_playbook_rules — markdown → PlaybookRule extraction."""
+from __future__ import annotations
+
+import pytest
+
+from coach.playbook import Playbook, parse_playbook_rules
+
+
+_FLOWCRM_SNIPPET = """
+## Competitive Battlecards & Objection Scripts
+* **Objection: "Too expensive / Out of budget"**
+  * Pivot: acknowledge budget, then quantify admin waste.
+* **Objection: "Revisit next quarter"**
+  * Pivot: uncover hidden risk.
+* **Vs. Salesforce:** Emphasize Speed & TCO.
+* **Vs. HubSpot:** Emphasize Outbound & Forecasting Depth.
+* **Vs. Pipedrive:** Emphasize Scale & AI.
+"""
+
+_COMPETITOR_ONLY = """
+* **Vs. Acme CRM:** We have better integrations.
+* **Vs. DealCloud:** No per-seat implementation fee.
+"""
+
+_OBJECTION_ONLY = """
+* **Objection: "It costs too much"**
+  * Acknowledge, then pivot to ROI.
+* **Objection: "Not the right time for us"**
+  * Surface the cost of waiting.
+"""
+
+_EMPTY = "# A playbook with no structured sections.\n\nJust prose text here."
+
+
+class TestCompetitorParsing:
+    def test_extracts_competitor_names(self) -> None:
+        rules = parse_playbook_rules(_FLOWCRM_SNIPPET)
+        comp = next((r for r in rules if r.label == "competitor"), None)
+        assert comp is not None
+        names = comp.competitors
+        assert "salesforce" in names
+        assert "hubspot" in names
+        assert "pipedrive" in names
+
+    def test_competitor_rule_id(self) -> None:
+        rules = parse_playbook_rules(_FLOWCRM_SNIPPET)
+        comp = next(r for r in rules if r.label == "competitor")
+        assert comp.rule_id == "competitor-mention"
+
+    def test_competitor_confidence(self) -> None:
+        rules = parse_playbook_rules(_FLOWCRM_SNIPPET)
+        comp = next(r for r in rules if r.label == "competitor")
+        assert comp.confidence == 0.9
+
+    def test_custom_competitors_only(self) -> None:
+        rules = parse_playbook_rules(_COMPETITOR_ONLY)
+        comp = next((r for r in rules if r.label == "competitor"), None)
+        assert comp is not None
+        assert "acme crm" in comp.competitors
+        assert "dealcloud" in comp.competitors
+
+    def test_no_duplicate_competitors(self) -> None:
+        content = _FLOWCRM_SNIPPET + "\n* **Vs. Salesforce:** Again."
+        rules = parse_playbook_rules(content)
+        comp = next(r for r in rules if r.label == "competitor")
+        assert comp.competitors.count("salesforce") == 1
+
+
+class TestObjectionParsing:
+    def test_extracts_price_objection(self) -> None:
+        rules = parse_playbook_rules(_FLOWCRM_SNIPPET)
+        price = next((r for r in rules if r.label == "objection_price"), None)
+        assert price is not None
+        # At least one keyword that matches what a customer would say
+        assert len(price.keywords) > 0
+
+    def test_extracts_timing_objection(self) -> None:
+        rules = parse_playbook_rules(_FLOWCRM_SNIPPET)
+        timing = next((r for r in rules if r.label == "objection_timing"), None)
+        assert timing is not None
+        assert any(k in ("next quarter", "revisit") for k in timing.keywords)
+
+    def test_price_objection_from_cost_phrase(self) -> None:
+        rules = parse_playbook_rules(_OBJECTION_ONLY)
+        price = next((r for r in rules if r.label == "objection_price"), None)
+        assert price is not None
+
+    def test_timing_objection_from_right_time_phrase(self) -> None:
+        rules = parse_playbook_rules(_OBJECTION_ONLY)
+        timing = next((r for r in rules if r.label == "objection_timing"), None)
+        assert timing is not None
+
+
+class TestEmptyAndFallback:
+    def test_no_rules_for_plain_prose(self) -> None:
+        rules = parse_playbook_rules(_EMPTY)
+        assert rules == []
+
+    def test_empty_string_returns_no_rules(self) -> None:
+        assert parse_playbook_rules("") == []
+
+
+class TestMergeWithDefaults:
+    """parse_playbook_rules output merged into Playbook.default() as server.py does."""
+
+    def _merged_playbook(self, content: str) -> Playbook:
+        playbook = Playbook.default("tenant-1")
+        parsed = parse_playbook_rules(content)
+        if parsed:
+            parsed_labels = {r.label for r in parsed}
+            kept = [r for r in playbook.rules if r.label not in parsed_labels]
+            playbook.rules = kept + parsed
+        return playbook
+
+    def test_parsed_competitor_replaces_default_competitor_rule(self) -> None:
+        playbook = self._merged_playbook(_COMPETITOR_ONLY)
+        comp_rules = [r for r in playbook.rules if r.label == "competitor"]
+        # Only one competitor rule, and it uses parsed names not hardcoded ones
+        assert len(comp_rules) == 1
+        assert "acme crm" in comp_rules[0].competitors
+        # Default hardcoded names should NOT be present
+        assert "salesforce" not in comp_rules[0].competitors
+
+    def test_default_rules_for_unparsed_labels_are_kept(self) -> None:
+        playbook = self._merged_playbook(_COMPETITOR_ONLY)
+        labels = {r.label for r in playbook.rules}
+        # These labels have no equivalent in _COMPETITOR_ONLY, so defaults survive
+        assert "pricing_question" in labels
+        assert "confusion" in labels
+        assert "buying_signal" in labels
+
+    def test_parsed_competitor_matches_in_trigger_engine(self) -> None:
+        from coach.stt import STTResult
+        from coach.trigger import SpeakerRole, TriggerEngine
+
+        playbook = self._merged_playbook(_COMPETITOR_ONLY)
+        engine = TriggerEngine(playbook)
+        result = STTResult(
+            text="We are currently using Acme CRM for all our sales tracking.",
+            words=[], speaker=1, start_ms=0, end_ms=1000,
+            is_final=True, speech_final=True,
+        )
+        tr = engine.evaluate(result, SpeakerRole.CUSTOMER)
+        assert tr.fired
+        assert tr.label == "competitor"
+        assert tr.matched_text is not None
+
+    def test_hardcoded_competitor_does_not_fire_after_replacement(self) -> None:
+        """When custom playbook replaces the competitor rule, old hardcoded names are gone."""
+        from coach.stt import STTResult
+        from coach.trigger import SpeakerRole, TriggerEngine
+
+        playbook = self._merged_playbook(_COMPETITOR_ONLY)
+        engine = TriggerEngine(playbook)
+        result = STTResult(
+            text="We use Salesforce and HubSpot.",
+            words=[], speaker=1, start_ms=0, end_ms=1000,
+            is_final=True, speech_final=True,
+        )
+        tr = engine.evaluate(result, SpeakerRole.CUSTOMER)
+        # Salesforce/HubSpot not in _COMPETITOR_ONLY, so no competitor trigger
+        assert not tr.fired or tr.label != "competitor"

@@ -14,6 +14,15 @@ LABELS = frozenset({
     "none",
 })
 
+# Parsing patterns for uploaded markdown playbooks
+_VS_RE = re.compile(r'\*\*[Vv]s\.?\s+([A-Za-z][A-Za-z0-9 .]{0,30}?)\s*[\*:]', re.MULTILINE)
+_OBJECTION_RE = re.compile(
+    r'\*\*[Oo]bjection:\s*[“‘"\']?([^”’\n\*"\']{3,80})[”’"\']?\*\*'
+)
+
+_PRICE_SIGNALS = ("expens", "budget", "cost", "afford", "price", "fee")
+_TIMING_SIGNALS = ("quarter", "revisit", "timing", "not now", "not the right time", "later", "wait")
+
 
 @dataclass
 class PlaybookRule:
@@ -119,3 +128,76 @@ class Playbook:
                 ),
             ],
         )
+
+
+def parse_playbook_rules(content: str) -> list[PlaybookRule]:
+    """Extract trigger rules from uploaded markdown playbook content.
+
+    Scans for two patterns:
+    - ``**Vs. CompanyName:**`` → competitor rule with those names
+    - ``**Objection: "phrase"**`` → price or timing objection rule
+
+    Returns only the rules found; the caller merges these with Playbook.default()
+    rules, replacing any rules whose label is covered by the parsed set.
+    """
+    rules: list[PlaybookRule] = []
+
+    # --- Competitors from **Vs. NAME:** lines ---
+    seen: set[str] = set()
+    competitor_names: list[str] = []
+    for m in _VS_RE.finditer(content):
+        name = m.group(1).strip()
+        key = name.lower()
+        if key and key not in seen:
+            seen.add(key)
+            competitor_names.append(key)
+
+    if competitor_names:
+        rules.append(PlaybookRule(
+            rule_id="competitor-mention",
+            label="competitor",
+            competitors=competitor_names,
+            confidence=0.9,
+        ))
+
+    # --- Objections from **Objection: "..."** lines ---
+    price_kws: list[str] = []
+    timing_kws: list[str] = []
+    for m in _OBJECTION_RE.finditer(content):
+        phrase = m.group(1).strip().lower()
+
+        if any(sig in phrase for sig in _PRICE_SIGNALS):
+            for token in re.split(r'[\s/,]+', phrase):
+                tok = token.strip("\"'")
+                if any(sig in tok for sig in _PRICE_SIGNALS) and tok not in price_kws:
+                    price_kws.append(tok)
+
+        if any(sig in phrase for sig in _TIMING_SIGNALS):
+            for multi, kw in [
+                ("next quarter", "next quarter"),
+                ("not now", "not now"),
+                ("not the right time", "not the right time"),
+                ("revisit", "revisit"),
+                ("later", "later"),
+                ("wait", "wait"),
+            ]:
+                if multi in phrase and kw not in timing_kws:
+                    timing_kws.append(kw)
+
+    if price_kws:
+        rules.append(PlaybookRule(
+            rule_id="objection-price",
+            label="objection_price",
+            keywords=price_kws,
+            confidence=0.9,
+        ))
+
+    if timing_kws:
+        rules.append(PlaybookRule(
+            rule_id="objection-timing",
+            label="objection_timing",
+            keywords=timing_kws,
+            confidence=0.9,
+        ))
+
+    return rules

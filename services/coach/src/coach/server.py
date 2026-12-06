@@ -221,6 +221,19 @@ async def _start_pipeline(call: ActiveCall) -> tuple[Any, asyncio.Task]:
     if call.playbook_content:
         playbook.system_prompt_extra = call.playbook_content
         playbook.version = call.playbook_version
+
+        # Parse trigger rules from the uploaded markdown, then merge:
+        # rules whose label is covered by the parsed set replace the defaults;
+        # all other default rules are kept as fallback.
+        from coach.playbook import parse_playbook_rules
+        parsed = parse_playbook_rules(call.playbook_content)
+        if parsed:
+            parsed_labels = {r.label for r in parsed}
+            kept = [r for r in playbook.rules if r.label not in parsed_labels]
+            playbook.rules = kept + parsed
+            log.info("playbook rules parsed from content: %d rules, labels=%s",
+                     len(parsed), sorted(parsed_labels))
+
         log.info("playbook loaded from DB (version=%s, %d chars)", call.playbook_version, len(call.playbook_content))
     buf = TranscriptBuffer()
     engine = TriggerEngine(playbook)
