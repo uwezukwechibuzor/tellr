@@ -101,5 +101,21 @@ class Playbook:
                               "can you explain", "what do you mean"],
                     confidence=0.8,
                 ),
+                PlaybookRule(
+                    rule_id="competitor-mention",
+                    label="competitor",
+                    keywords=["salesforce", "hubspot", "pipedrive", "zoho", "microsoft dynamics",
+                              "sugar crm", "sugarcrm", "close.com", "monday.com crm",
+                              "we already use", "we have a crm", "we're using"],
+                    confidence=0.9,
+                ),
+                PlaybookRule(
+                    rule_id="discovery-question",
+                    label="buying_signal",
+                    keywords=["how does it work", "what does it do", "can it integrate",
+                              "does it work with", "what about", "can you show me",
+                              "walk me through"],
+                    confidence=0.75,
+                ),
             ],
         )
