@@ -25,6 +25,10 @@ async function apiFetch(path: string, opts?: RequestInit) {
   });
 }
 
+function clearToken() {
+  if (typeof window !== "undefined") localStorage.removeItem("tellr_token");
+}
+
 export default function PlaybooksPage() {
   const [playbooks, setPlaybooks] = useState<Playbook[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,10 +37,12 @@ export default function PlaybooksPage() {
   const [creating, setCreating] = useState(false);
 
   async function load() {
+    if (!getToken()) { setError("No API token set — go to the Dashboard to save your token."); setLoading(false); return; }
     setLoading(true);
     try {
       const r = await apiFetch("/api/v1/playbooks");
-      if (r.ok) setPlaybooks(await r.json());
+      if (r.ok) { setPlaybooks(await r.json()); setError(""); }
+      else if (r.status === 401) { clearToken(); setError("Token expired — go to the Dashboard to get a new token."); }
       else setError(`${r.status} ${r.statusText}`);
     } catch (e) { setError(String(e)); }
     setLoading(false);
