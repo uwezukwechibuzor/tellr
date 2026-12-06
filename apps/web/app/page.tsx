@@ -126,15 +126,16 @@ function CallCard({ call, onStop }: { call: Call; onStop: () => void }) {
 }
 
 function TokenSetup({ onSave }: { onSave: () => void }) {
-  const [token, setToken] = useState(() =>
-    typeof window !== "undefined" ? (localStorage.getItem("tellr_token") ?? "") : ""
+  const [token, setToken] = useState("");
+  const [saved, setSaved] = useState(() =>
+    typeof window !== "undefined" ? !!localStorage.getItem("tellr_token") : false
   );
-  const [saved, setSaved] = useState(false);
 
-  if (token) return null;
+  if (saved) return null;
 
   function save() {
-    localStorage.setItem("tellr_token", token);
+    if (!token.trim()) return;
+    localStorage.setItem("tellr_token", token.trim());
     setSaved(true);
     onSave();
   }
