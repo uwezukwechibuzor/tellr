@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from coach.playbook import Playbook, extract_relevant_sections, parse_playbook_rules
+from coach.playbook import Playbook, extract_relevant_sections, parse_playbook_rules, retrieve_sections
 
 
 _FLOWCRM_SNIPPET = """
@@ -212,3 +212,48 @@ class TestExtractRelevantSections:
         prose = "This is a simple playbook with no headings."
         result = extract_relevant_sections(prose, "competitor")
         assert result == prose
+
+
+class TestBM25Retrieval:
+    def test_buying_signal_query_returns_closing_section(self) -> None:
+        result = retrieve_sections(
+            _MULTI_SECTION_PLAYBOOK,
+            "buying signal when can we start onboard setup close handoff",
+        )
+        assert "Handoff" in result or "AcmeCloud" in result or "24 hour" in result
+
+    def test_competitor_query_returns_battlecard_section(self) -> None:
+        result = retrieve_sections(
+            _MULTI_SECTION_PLAYBOOK,
+            "competitor vs salesforce battlecard",
+        )
+        assert "Salesforce" in result or "HubSpot" in result
+
+    def test_pricing_query_returns_pricing_section(self) -> None:
+        result = retrieve_sections(
+            _MULTI_SECTION_PLAYBOOK,
+            "pricing price plan seat cost starter growth",
+        )
+        assert "$49" in result or "Growth" in result or "Starter" in result
+
+    def test_bm25_returns_fewer_sections_than_full_playbook(self) -> None:
+        full_len = len(_MULTI_SECTION_PLAYBOOK)
+        result = retrieve_sections(_MULTI_SECTION_PLAYBOOK, "competitor vs salesforce")
+        assert len(result) < full_len
+
+    def test_zero_score_query_falls_back_to_full_content(self) -> None:
+        result = retrieve_sections(_MULTI_SECTION_PLAYBOOK, "xyzzy quux nonce")
+        assert result == _MULTI_SECTION_PLAYBOOK
+
+    def test_empty_content_returns_empty(self) -> None:
+        assert retrieve_sections("", "any query") == ""
+
+    def test_single_section_returns_full_content(self) -> None:
+        single = "No headings here, just a paragraph about pricing and competitors."
+        assert retrieve_sections(single, "competitor") == single
+
+    def test_matched_text_improves_specificity(self) -> None:
+        # "salesforce" in the query should pull the battlecard, not pricing
+        result_comp = retrieve_sections(_MULTI_SECTION_PLAYBOOK, "competitor salesforce")
+        result_price = retrieve_sections(_MULTI_SECTION_PLAYBOOK, "pricing seat cost")
+        assert result_comp != result_price

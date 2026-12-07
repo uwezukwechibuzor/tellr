@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from coach.clock import Clock, RealClock
 from coach.llm import LLMProvider, TipResponse
-from coach.playbook import Playbook, extract_relevant_sections
+from coach.playbook import Playbook, _LABEL_KEYWORDS, extract_relevant_sections, retrieve_sections
 from coach.publisher import NullPublisher, Publisher
 from coach.stt import STTResult
 from coach.transcript import TranscriptBuffer
@@ -70,7 +70,7 @@ class Coach:
         tip_resp = await self.llm.generate_tip(
             transcript_window=transcript_window,
             trigger=trigger,
-            playbook_snippet=self._playbook_snippet(trigger.rule_id),
+            playbook_snippet=self._playbook_snippet(trigger),
         )
 
         # Stale check
@@ -119,19 +119,28 @@ class Coach:
         self._recent_hashes.append((now, h))
         return tip_resp
 
-    def _playbook_snippet(self, rule_id: str | None) -> str:
+    def _playbook_snippet(self, trigger: TriggerResult) -> str:
         label = "none"
         rule_header = ""
-        if rule_id:
+        if trigger.rule_id:
             for rule in self.playbook.rules:
-                if rule.rule_id == rule_id:
+                if rule.rule_id == trigger.rule_id:
                     label = rule.label
                     rule_header = f"Rule: {rule.rule_id} ({rule.label})\n"
                     break
 
-        relevant = extract_relevant_sections(
-            self.playbook.system_prompt_extra, label
-        )
+        content = self.playbook.system_prompt_extra
+        if not content:
+            return rule_header
+
+        # Build BM25 query: label expansion keywords + the actual matched text.
+        # This lets BM25 find e.g. "Handoff / AcmeCloud" for a buying_signal
+        # triggered by "when can we start", or the right battlecard for "salesforce".
+        label_kws = " ".join(_LABEL_KEYWORDS.get(label, []))
+        matched = trigger.matched_text or ""
+        query = f"{label_kws} {matched}".strip()
+
+        relevant = retrieve_sections(content, query) if query else extract_relevant_sections(content, label)
         return rule_header + relevant
 
     def _prune_hashes(self, now: float) -> None:

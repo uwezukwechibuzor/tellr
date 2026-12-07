@@ -232,18 +232,8 @@ def parse_playbook_rules(content: str) -> list[PlaybookRule]:
     return rules
 
 
-def extract_relevant_sections(content: str, label: str, max_sections: int = 3) -> str:
-    """Return the markdown sections most relevant to a trigger label.
-
-    Splits the playbook on ## / ### headings, scores each section against
-    label-specific keywords, and returns the top max_sections sections
-    joined together.  Falls back to the full content if nothing scores.
-    """
-    if not content:
-        return content
-
-    # Split on ## or ### headings, keeping the heading with its body.
-    # re.split with a capturing group interleaves: ['preamble', '## ', 'body', '## ', 'body', ...]
+def _split_sections(content: str) -> list[str]:
+    """Split markdown on ## / ### headings into a list of section strings."""
     raw = re.split(r"(?m)^(#{2,3} )", content)
     sections: list[str] = []
     i = 0
@@ -255,7 +245,55 @@ def extract_relevant_sections(content: str, label: str, max_sections: int = 3) -
     while i < len(raw) - 1:
         sections.append(raw[i] + raw[i + 1])
         i += 2
+    return sections or [content]
 
+
+def _tokenize(text: str) -> list[str]:
+    """Lowercase, strip punctuation, split on whitespace for BM25."""
+    return re.sub(r"[^\w\s]", " ", text.lower()).split()
+
+
+def retrieve_sections(content: str, query: str, max_sections: int = 3) -> str:
+    """BM25 retrieval over playbook sections.
+
+    Splits content on ## / ### headings, builds a BM25Okapi index, queries
+    with the provided string, and returns the top max_sections sections.
+    Falls back to returning full content when BM25 scores everything zero
+    (e.g. query terms appear nowhere in the playbook).
+
+    The query should be built from the trigger label keywords + matched text
+    so BM25 can find the section most relevant to the specific moment.
+    """
+    if not content:
+        return content
+
+    from rank_bm25 import BM25Okapi  # lazy import -- rank_bm25 is optional at import time
+
+    sections = _split_sections(content)
+    if len(sections) <= 1:
+        return content
+
+    tokenized_corpus = [_tokenize(s) for s in sections]
+    bm25 = BM25Okapi(tokenized_corpus)
+
+    query_tokens = _tokenize(query)
+    scores = bm25.get_scores(query_tokens)
+
+    ranked = sorted(range(len(sections)), key=lambda i: scores[i], reverse=True)
+    top = [sections[i] for i in ranked[:max_sections] if scores[i] > 0]
+
+    if not top:
+        return content
+
+    return "\n\n---\n\n".join(top)
+
+
+def extract_relevant_sections(content: str, label: str, max_sections: int = 3) -> str:
+    """Keyword-scoring fallback used when no trigger matched-text is available."""
+    if not content:
+        return content
+
+    sections = _split_sections(content)
     if not sections:
         return content
 
@@ -268,7 +306,4 @@ def extract_relevant_sections(content: str, label: str, max_sections: int = 3) -
     scored = sorted(sections, key=_score, reverse=True)
     top = [s for s in scored[:max_sections] if _score(s) > 0]
 
-    if not top:
-        return content
-
-    return "\n\n---\n\n".join(top)
+    return "\n\n---\n\n".join(top) if top else content
